@@ -64,7 +64,8 @@ struct WidgetSnapshotTests {
         let url = root.appendingPathComponent("ReadingSnapshot.json")
         let story = NookWidgetStory(id: "article", title: "원문 제목", source: "피드",
             publishedAt: Date(timeIntervalSince1970: 123), isUnread: true)
-        let original = NookWidgetSnapshot(libraryID: "library", languageIdentifier: "ko", unreadCount: 1,
+        let original = NookWidgetSnapshot(libraryID: "library", languageIdentifier: "ko",
+            systemLanguages: ["ko-KR"], systemLocaleIdentifier: "ko_KR", unreadCount: 1,
             latest: [story], recommended: [story], recent: [story])
         #expect(try NookWidgetStorage.write(original, to: url))
         var updated = original
@@ -76,10 +77,18 @@ struct WidgetSnapshotTests {
             #expect(saved.languageIdentifier == language)
             #expect(saved.libraryID == original.libraryID)
             #expect(saved.unreadCount == original.unreadCount)
+            #expect(saved.systemLanguages == ["ko-KR"])
+            #expect(saved.systemLocaleIdentifier == "ko_KR")
             for collection in NookWidgetCollection.allCases {
                 #expect(saved.stories(for: collection) == [story])
             }
         }
+        // An OS preference change must refresh a System Default widget even
+        // when the app preference remains nil and every story is unchanged.
+        updated.systemLanguages = ["en-GB"]
+        updated.systemLocaleIdentifier = "en_GB"
+        #expect(try NookWidgetStorage.write(updated, to: url))
+        #expect(NookWidgetStorage.read(from: url) == updated)
     }
 
     @Test("Existing snapshots without a language remain readable")
@@ -90,6 +99,8 @@ struct WidgetSnapshotTests {
         let decoded = try JSONDecoder().decode(NookWidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: document))
         #expect(decoded == original)
         #expect(decoded.languageIdentifier == nil)
+        #expect(decoded.systemLanguages == nil)
+        #expect(decoded.systemLocaleIdentifier == nil)
         #expect(decoded.localization.locale == .autoupdatingCurrent)
     }
 
@@ -116,6 +127,21 @@ struct WidgetSnapshotTests {
             #expect(localization.string("Latest stories", bundle: bundle) == expected)
             #expect(localization.string("Missing key", bundle: bundle) == "Missing key")
             #expect(localization.locale.identifier == language)
+        }
+        // Exercise both directions independently of this test process's launch
+        // language. Preserve the system's language priority and regional format.
+        for (languages, locale, expected) in [
+            (["ko-KR"], "ko_KR", "최신 글"),
+            (["en-GB"], "en_GB", "Latest stories"),
+            (["de-DE", "ko-KR"], "de_DE", "최신 글")
+        ] {
+            var snapshot = NookWidgetSnapshot(languageIdentifier: "en",
+                systemLanguages: languages, systemLocaleIdentifier: locale)
+            #expect(snapshot.localization.string("Latest stories", bundle: bundle) == "Latest stories")
+            #expect(snapshot.localization.locale.identifier == "en")
+            snapshot.languageIdentifier = nil
+            #expect(snapshot.localization.string("Latest stories", bundle: bundle) == expected)
+            #expect(snapshot.localization.locale.identifier == locale)
         }
     }
 }

@@ -142,9 +142,14 @@ cached bundle language. Previously, the snapshot contained no language and the
 publisher ignored language preference changes, leaving widgets in the system
 language even after Nook relaunched.
 
-Snapshots now carry an optional `languageIdentifier`; missing values preserve
-compatibility with existing snapshots and follow the system. Language is part
-of snapshot equality. The publisher updates it on startup and preference changes
+Snapshots carry an optional `languageIdentifier` plus `systemLanguages` and
+`systemLocaleIdentifier`. The latter two come from `NSGlobalDomain`, not the
+app or extension's cached `Locale.preferredLanguages`: a process launched in
+English can retain English after the user returns to System Default. Widgets
+resolve that choice from the published OS preferences instead. Missing fields
+preserve compatibility with older snapshots. Language and regional preferences
+are part of snapshot equality. The publisher updates them on startup, app
+preference changes and system locale notifications
 without waiting for library bootstrap or reranking stories. Every serialized
 write stamps the current preference, so a ranking result begun in the previous
 language cannot restore that language later.
@@ -158,10 +163,13 @@ translations fall back to English; article titles and source names stay intact.
 WidgetKit still schedules the actual timeline reload requested after publication.
 
 Regression checks cover language-only writes, unchanged-story preservation,
-legacy snapshot decoding and repeated language switches within one process.
-The rendering harness uses the production widget source with a Korean process
-language and alternates Korean/English entries, covering headings, empty states,
-shortcut labels and date formatting without changing the user's preferences.
+legacy snapshot decoding, explicit-to-system transitions, system language
+priority, regional formatting and repeated language switches within one process.
+The rendering harness uses the production widget source with Korean and English
+process languages, alternating explicit Korean/English and System Default entries.
+It covers headings, empty states, shortcut labels and date formatting without
+changing the user's preferences. An English process with Korean OS preferences
+reproduces the old System Default failure and resolves to Korean after the fix.
 
 ## Measured refresh costs
 

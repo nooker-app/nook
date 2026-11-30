@@ -394,8 +394,8 @@ struct NookShortcutsContent: View {
 extension NookWidgetSnapshot {
     /// Widget gallery and redacted placeholders only. Timelines always use disk.
     static var preview: Self {
-        let language = NookWidgetStorage.read(from: NookWidgetStorage.fileURL)?.languageIdentifier
-        let localization = NookWidgetLocalization(languageIdentifier: language)
+        let settings = NookWidgetStorage.read(from: NookWidgetStorage.fileURL) ?? Self()
+        let localization = settings.localization
         let titles = ["Small discoveries, new perspectives",
                       "A quieter way to keep up with the world",
                       "The ideas worth coming back to",
@@ -404,7 +404,9 @@ extension NookWidgetSnapshot {
             NookWidgetStory(id: "preview-\(index)", title: title, source: "Nook Journal",
                             publishedAt: .now.addingTimeInterval(-Double(index) * 3600), isUnread: true)
         }
-        return Self(languageIdentifier: language, unreadCount: 24, latest: rows, recommended: rows, recent: rows)
+        return Self(languageIdentifier: settings.languageIdentifier,
+                    systemLanguages: settings.systemLanguages, systemLocaleIdentifier: settings.systemLocaleIdentifier,
+                    unreadCount: 24, latest: rows, recommended: rows, recent: rows)
     }
 }
 

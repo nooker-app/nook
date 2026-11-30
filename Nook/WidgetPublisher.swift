@@ -10,6 +10,7 @@ import os
 final class NookWidgetPublisher {
     private var task: Task<Void, Never>?
     private var defaultsObserver: NSObjectProtocol?
+    private var localeObserver: NSObjectProtocol?
     private let writer = Writer()
     private let recommendations = MagazineRecommendationController()
     private var personalized = UserDefaults.standard.object(forKey: MagazineRecommendationController.enabledKey) as? Bool ?? true
@@ -22,6 +23,10 @@ final class NookWidgetPublisher {
         defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
             object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.preferencesChanged() }
+            }
+        localeObserver = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification,
+            object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in await self?.publish() }
             }
         Task {
             // Update existing rows before library bootstrap/ranking can delay it.
@@ -146,6 +151,12 @@ final class NookWidgetPublisher {
             // an older computation must never restore the previous UI language.
             let language = AppLanguage.current
             snapshot.languageIdentifier = language == .system ? nil : language.rawValue
+            // Locale.preferredLanguages can retain a process's English override
+            // after returning to System Default. Read the OS domain explicitly
+            // and publish it even while the extension keeps running in English.
+            let system = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain) ?? [:]
+            snapshot.systemLanguages = system["AppleLanguages"] as? [String] ?? Locale.preferredLanguages
+            snapshot.systemLocaleIdentifier = system["AppleLocale"] as? String ?? Locale.autoupdatingCurrent.identifier
             return try NookWidgetStorage.write(snapshot, to: url)
         }
 

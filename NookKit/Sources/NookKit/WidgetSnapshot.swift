@@ -35,18 +35,24 @@ public struct NookWidgetSnapshot: Codable, Equatable, Sendable {
     public var version = 1
     public var generatedAt: Date
     public var libraryID: String?
-    /// Nil follows the system. Optional for snapshots written by older apps.
+    /// Nil uses the published system preferences, independent of the extension's
+    /// cached launch language. Optional fields keep older snapshots readable.
     public var languageIdentifier: String?
+    public var systemLanguages: [String]?
+    public var systemLocaleIdentifier: String?
     public var unreadCount: Int
     public var latest: [NookWidgetStory]
     public var recommended: [NookWidgetStory]
     public var recent: [NookWidgetStory]
 
-    public init(generatedAt: Date = .now, libraryID: String? = nil, languageIdentifier: String? = nil, unreadCount: Int = 0,
+    public init(generatedAt: Date = .now, libraryID: String? = nil, languageIdentifier: String? = nil,
+                systemLanguages: [String]? = nil, systemLocaleIdentifier: String? = nil, unreadCount: Int = 0,
                 latest: [NookWidgetStory] = [], recommended: [NookWidgetStory] = [], recent: [NookWidgetStory] = []) {
         self.generatedAt = generatedAt
         self.libraryID = libraryID
         self.languageIdentifier = languageIdentifier
+        self.systemLanguages = systemLanguages
+        self.systemLocaleIdentifier = systemLocaleIdentifier
         self.unreadCount = max(0, unreadCount)
         self.latest = Array(latest.prefix(6))
         self.recommended = Array(recommended.prefix(6))
@@ -64,10 +70,14 @@ public struct NookWidgetSnapshot: Codable, Equatable, Sendable {
     public func hasSameContent(as other: Self) -> Bool {
         version == other.version && libraryID == other.libraryID && unreadCount == other.unreadCount
             && languageIdentifier == other.languageIdentifier
+            && systemLanguages == other.systemLanguages && systemLocaleIdentifier == other.systemLocaleIdentifier
             && latest == other.latest && recommended == other.recommended && recent == other.recent
     }
 
-    public var localization: NookWidgetLocalization { NookWidgetLocalization(languageIdentifier: languageIdentifier) }
+    public var localization: NookWidgetLocalization {
+        NookWidgetLocalization(languageIdentifier: languageIdentifier,
+            systemLanguages: systemLanguages, systemLocaleIdentifier: systemLocaleIdentifier)
+    }
 }
 
 /// Widgets outlive the app and have their own defaults and cached bundle language.
@@ -75,17 +85,21 @@ public struct NookWidgetSnapshot: Codable, Equatable, Sendable {
 /// changes formatting and can still select the extension's old localization.
 public struct NookWidgetLocalization: Sendable {
     public let languageIdentifier: String?
+    public let systemLanguages: [String]?
+    public let systemLocaleIdentifier: String?
 
-    public init(languageIdentifier: String?) {
+    public init(languageIdentifier: String?, systemLanguages: [String]? = nil, systemLocaleIdentifier: String? = nil) {
         self.languageIdentifier = languageIdentifier
+        self.systemLanguages = systemLanguages
+        self.systemLocaleIdentifier = systemLocaleIdentifier
     }
 
     public var locale: Locale {
-        languageIdentifier.map { Locale(identifier: $0) } ?? .autoupdatingCurrent
+        (languageIdentifier ?? systemLocaleIdentifier).map { Locale(identifier: $0) } ?? .autoupdatingCurrent
     }
 
     public func string(_ key: String, bundle: Bundle = .main) -> String {
-        let preferences = languageIdentifier.map { [$0, "en"] } ?? Locale.preferredLanguages
+        let preferences = languageIdentifier.map { [$0, "en"] } ?? systemLanguages ?? Locale.preferredLanguages
         let language = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: preferences).first
         let localizedBundle = language.flatMap { bundle.url(forResource: $0, withExtension: "lproj") }
             .flatMap { Bundle(url: $0) } ?? bundle
