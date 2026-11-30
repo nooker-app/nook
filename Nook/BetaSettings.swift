@@ -154,7 +154,7 @@ struct BetaSettingsView: View {
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .buttonStyle(MagazinePlainButtonStyle())
+                .buttonStyle(MagazinePlainButtonStyle(cornerRadius: 12))
                 .accessibilityLabel(Text(item.title))
                 .accessibilityAddTraits(pane == item ? .isSelected : [])
             }

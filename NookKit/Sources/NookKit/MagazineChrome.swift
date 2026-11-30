@@ -28,6 +28,7 @@ public struct MagazineGlassButtonStyle: PrimitiveButtonStyle {
 public struct MagazineInputSurface: ViewModifier {
     var focused: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public func body(content: Content) -> some View {
         content
@@ -36,9 +37,10 @@ public struct MagazineInputSurface: ViewModifier {
             .glassEffect(.regular.tint(NookTheme.accent.opacity(0.045)), in: RoundedRectangle(cornerRadius: 14))
             .overlay {
                 RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(focused ? NookTheme.accent.opacity(0.65) : NookTheme.hairline,
-                                  lineWidth: focused ? 1.5 : 0.5)
+                    .strokeBorder(focused && isEnabled ? NookTheme.accent.opacity(0.65) : NookTheme.hairline,
+                                  lineWidth: focused && isEnabled ? 1.5 : 0.5)
                     .allowsHitTesting(false)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused && isEnabled)
             }
             .opacity(isEnabled ? 1 : 0.5)
     }
@@ -147,9 +149,11 @@ public struct MagazineCardStyle: ButtonStyle {
 
     private struct CardBody: View {
         let configuration: ButtonStyleConfiguration
-        @State private var hovering = false
+        @State private var pointerInside = false
         @Environment(\.isEnabled) private var enabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        private var hovering: Bool { enabled && pointerInside }
 
         var body: some View {
             configuration.label
@@ -159,16 +163,19 @@ public struct MagazineCardStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: 18)
                         .fill(NookTheme.accent.opacity(hovering ? 0.045 : 0))
                         .allowsHitTesting(false).accessibilityHidden(true)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
                 }
                 .overlay {
                     RoundedRectangle(cornerRadius: 18)
                         .strokeBorder(hovering ? NookTheme.accent.opacity(0.3) : NookTheme.hairline.opacity(0.65), lineWidth: 1)
                         .allowsHitTesting(false)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
                 }
-                .shadow(color: .black.opacity(hovering ? 0.09 : 0), radius: 14, y: 5)
-                .opacity(configuration.isPressed ? 0.8 : 1)
-                .onHover { hovering = enabled && $0 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16)) { surface in
+                    surface.shadow(color: .black.opacity(hovering ? 0.09 : 0), radius: 14, y: 5)
+                }
+                .modifier(MagazinePressFeedback(isPressed: configuration.isPressed, card: true))
+                .onHover { pointerInside = $0 }
         }
     }
 }

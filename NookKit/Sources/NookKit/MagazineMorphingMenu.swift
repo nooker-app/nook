@@ -422,6 +422,7 @@ public struct MagazineMenuRowLabel: View {
     private let subtitle: String?
     private let icon: String
     private let selected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ title: String, subtitle: String? = nil, systemImage: String, selected: Bool = false) {
         self.title = title
@@ -439,14 +440,22 @@ public struct MagazineMenuRowLabel: View {
                 if let subtitle { Text(subtitle).font(.system(size: 10)).foregroundStyle(.secondary) }
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if selected {
-                Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(NookTheme.accent)
-            }
+            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(NookTheme.accent)
+                .frame(width: 14)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18)) { mark in
+                    mark.opacity(selected ? 1 : 0)
+                        .scaleEffect(selected || reduceMotion ? 1 : 0.8)
+                }
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 10).padding(.vertical, 10)
         .frame(minHeight: subtitle == nil ? 38 : 60)
-        .background(selected ? NookTheme.accent.opacity(0.065) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .background {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(selected ? NookTheme.accent.opacity(0.065) : .clear)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
+        }
         .contentShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])

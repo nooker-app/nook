@@ -17,11 +17,11 @@ private struct MagazinePointerSurface<Shape: InsettableShape>: ViewModifier {
             .overlay {
                 shape.fill(tint.opacity(hovering ? 0.045 : 0))
                     .allowsHitTesting(false).accessibilityHidden(true)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovering)
             }
             .contentShape(shape)
             .pointerStyle(enabled ? .link : .default)
             .onHover { pointerInside = $0 }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
     }
 }
 
@@ -31,19 +31,58 @@ public extension View {
     }
 }
 
+/// Animate only the presentation of the pressed control. In particular, a
+/// title/thumbnail arriving inside a card must not inherit its press animation.
+struct MagazinePressFeedback: ViewModifier {
+    let isPressed: Bool
+    var card = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pressed: Bool { enabled && isPressed }
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? .easeOut(duration: 0.1)
+            : pressed ? .smooth(duration: 0.1) : .spring(duration: 0.24, bounce: 0.08)) { surface in
+            surface
+                .scaleEffect(pressed && !reduceMotion ? (card ? 0.994 : 0.975) : 1)
+                .opacity(pressed ? (card ? 0.96 : 0.82) : 1)
+        }
+    }
+}
+
 /// A quiet control for toolbars and navigation, without giving each item a
 /// second glass container. It shares the pointer and press feedback of buttons.
 public struct MagazinePlainButtonStyle: ButtonStyle {
     private let capsule: Bool
-    public init(capsule: Bool = false) { self.capsule = capsule }
+    private let cornerRadius: CGFloat
+    public init(capsule: Bool = false, cornerRadius: CGFloat = 8) {
+        self.capsule = capsule
+        self.cornerRadius = cornerRadius
+    }
     public func makeBody(configuration: Configuration) -> some View {
         Group {
             if capsule {
                 configuration.label.magazinePointer(in: Capsule())
             } else {
-                configuration.label.magazinePointer(in: RoundedRectangle(cornerRadius: 8))
+                configuration.label.magazinePointer(in: RoundedRectangle(cornerRadius: cornerRadius))
             }
-        }.opacity(configuration.isPressed ? 0.65 : 1)
+        }.modifier(MagazinePressFeedback(isPressed: configuration.isPressed))
+    }
+}
+
+/// Keep state-changing icons in one native symbol view so the system can morph
+/// between variants. The parent button still owns its action and accessibility.
+public struct MagazineStateSymbol: View {
+    private let name: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(_ name: String) { self.name = name }
+
+    public var body: some View {
+        Image(systemName: name)
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: name)
     }
 }
 

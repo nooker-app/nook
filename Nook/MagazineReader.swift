@@ -750,8 +750,9 @@ struct MagazineReaderDetail: View {
             Spacer(minLength: 12)
             if let article = presentedArticle {
                 Button { store.toggleStarred(articleID: article.id) } label: {
-                    Image(systemName: article.isStarred ? "star.fill" : "star")
+                    MagazineStateSymbol(article.isStarred ? "star.fill" : "star")
                         .foregroundStyle(article.isStarred ? NookTheme.accent : .primary)
+                        .id(article.id)
                 }
                 .help(article.isStarred ? "Starred" : "Star")
                 .accessibilityLabel(Text(article.isStarred ? "Starred" : "Star"))
@@ -812,10 +813,12 @@ struct MagazineReaderDetail: View {
             }
             if canTranslate(article) {
                 Button { toggleTranslation(article) } label: {
-                    Label(
-                        translationActive(article) ? "Show Original" : "Translate",
-                        systemImage: translationActive(article) ? "character.bubble.fill" : "character.bubble"
-                    )
+                    Label {
+                        Text(translationActive(article) ? "Show Original" : "Translate")
+                    } icon: {
+                        MagazineStateSymbol(translationActive(article) ? "character.bubble.fill" : "character.bubble")
+                            .id(article.id)
+                    }
                 }
                 .disabled(session.isTranslating(for: article.id) && !translationActive(article))
             }

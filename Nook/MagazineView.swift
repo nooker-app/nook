@@ -33,6 +33,7 @@ struct MagazineView: View {
     @State private var imagePresenter = ArticleImagePresenter()
     @State private var draftSession: BetaDraftSession?
     @Namespace private var navigationSelection
+    @Namespace private var readingOrderSelection
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openWindow) private var openWindow
@@ -157,6 +158,7 @@ struct MagazineView: View {
                     }
                 }
                 .padding(3)
+                .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.05), value: tab)
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Refresh All", systemImage: "arrow.clockwise") { store.refreshAll() }
@@ -675,6 +677,7 @@ struct MagazineView: View {
         }
         .padding(3)
         .glassEffect(.regular.tint(NookTheme.accent.opacity(0.07)), in: Capsule())
+        .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.05), value: prefersRecommendationOrder)
     }
 
     private func readingOrderButton(_ title: LocalizedStringKey, recommended: Bool) -> some View {
@@ -685,7 +688,12 @@ struct MagazineView: View {
             Text(title).font(.system(size: 11, weight: .medium))
                 .foregroundStyle(prefersRecommendationOrder == recommended ? NookTheme.accent : .secondary)
                 .padding(.horizontal, 12).frame(height: 28)
-                .background(prefersRecommendationOrder == recommended ? NookTheme.accent.opacity(0.14) : .clear, in: Capsule())
+                .background {
+                    if prefersRecommendationOrder == recommended {
+                        Capsule().fill(NookTheme.accent.opacity(0.14))
+                            .matchedGeometryEffect(id: "reading-order", in: readingOrderSelection)
+                    }
+                }
         }
         .buttonStyle(MagazinePlainButtonStyle(capsule: true))
         .accessibilityAddTraits(prefersRecommendationOrder == recommended ? .isSelected : [])
@@ -699,7 +707,10 @@ struct MagazineView: View {
                         .font(.system(size: 12, weight: .medium)).labelStyle(.titleAndIcon)
                         .foregroundStyle(store.smartSelection == source ? NookTheme.accent : .secondary)
                         .padding(.horizontal, 13).frame(height: 32)
-                        .background(store.smartSelection == source ? NookTheme.accent.opacity(0.17) : .clear, in: Capsule())
+                        .background {
+                            Capsule().fill(store.smartSelection == source ? NookTheme.accent.opacity(0.17) : .clear)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: store.smartSelection == source)
+                        }
                 }
                 .buttonStyle(MagazinePlainButtonStyle(capsule: true))
                 .accessibilityLabel(Text(source.title))
