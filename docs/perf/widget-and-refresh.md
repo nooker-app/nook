@@ -134,6 +134,35 @@ These renders verify content layout, not Notification Center compositing or
 the timing of actual timeline animations. The installed app is not replaced
 by the layout harness.
 
+## App language and widget language
+
+The extension has its own defaults and may outlive several app sessions.
+Changing the app's `AppleLanguages` override does not change the extension's
+cached bundle language. Previously, the snapshot contained no language and the
+publisher ignored language preference changes, leaving widgets in the system
+language even after Nook relaunched.
+
+Snapshots now carry an optional `languageIdentifier`; missing values preserve
+compatibility with existing snapshots and follow the system. Language is part
+of snapshot equality. The publisher updates it on startup and preference changes
+without waiting for library bootstrap or reranking stories. Every serialized
+write stamps the current preference, so a ranking result begun in the previous
+language cannot restore that language later.
+
+Widget content resolves catalog strings from the selected `.lproj` bundle and
+sets the same locale for dates/numbers. Passing a locale to
+`String(localized:locale:)` alone does not override the bundle's selected
+localization. Collection headings, empty states, shortcuts, accessibility hints,
+gallery descriptions and preview text use the shared selection. Unavailable
+translations fall back to English; article titles and source names stay intact.
+WidgetKit still schedules the actual timeline reload requested after publication.
+
+Regression checks cover language-only writes, unchanged-story preservation,
+legacy snapshot decoding and repeated language switches within one process.
+The rendering harness uses the production widget source with a Korean process
+language and alternates Korean/English entries, covering headings, empty states,
+shortcut labels and date formatting without changing the user's preferences.
+
 ## Measured refresh costs
 
 Measurements used optimized (`-O`) DEBUG app builds on the same Mac, with a

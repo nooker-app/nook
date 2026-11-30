@@ -45,13 +45,15 @@ struct NookProvider: TimelineProvider {
 /// Keep the existing kind so installed launcher widgets survive the update.
 struct NookWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShared.widgetKind, provider: NookProvider()) { entry in
+        let localization = NookWidgetStorage.read(from: NookWidgetStorage.fileURL)?.localization
+            ?? NookWidgetLocalization(languageIdentifier: nil)
+        return StaticConfiguration(kind: WidgetShared.widgetKind, provider: NookProvider()) { entry in
             NookShortcutsView(snapshot: entry.snapshot)
                 .containerBackground(for: .widget) { NookWidgetBackground() }
                 .widgetURL(WidgetShared.sourceURL(.unread))
         }
-        .configurationDisplayName("Reading shortcuts")
-        .description("Your unread count and a shortcut to every collection.")
+        .configurationDisplayName(Text(localization.string("Reading shortcuts")))
+        .description(Text(localization.string("Your unread count and a shortcut to every collection.")))
         .supportedFamilies([.systemSmall, .systemMedium])
         .nookHostBackground()
     }
@@ -74,12 +76,14 @@ private struct NookReadingConfiguration {
     let collection: NookWidgetCollection
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: collection.kind, provider: NookProvider()) { entry in
+        let localization = NookWidgetStorage.read(from: NookWidgetStorage.fileURL)?.localization
+            ?? NookWidgetLocalization(languageIdentifier: nil)
+        return StaticConfiguration(kind: collection.kind, provider: NookProvider()) { entry in
             NookReadingWidgetView(entry: entry, collection: collection)
                 .containerBackground(for: .widget) { NookWidgetBackground() }
         }
-        .configurationDisplayName(collection.title)
-        .description(collection.detail)
+        .configurationDisplayName(Text(localization.string(collection.title)))
+        .description(Text(localization.string(collection.detail)))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
         .nookHostBackground()
@@ -87,19 +91,20 @@ private struct NookReadingConfiguration {
 }
 
 extension NookWidgetCollection {
+    // Catalog keys, resolved using the snapshot rather than the process language.
     var title: String {
         switch self {
-        case .latest: String(localized: "Latest stories")
-        case .recommended: String(localized: "For you")
-        case .recent: String(localized: "Recently Read")
+        case .latest: "Latest stories"
+        case .recommended: "For you"
+        case .recent: "Recently Read"
         }
     }
 
     var detail: String {
         switch self {
-        case .latest: String(localized: "New stories from your feeds. Open any story straight in Nook.")
-        case .recommended: String(localized: "Unread stories picked for your interests, using Nook’s local recommendations.")
-        case .recent: String(localized: "Return to the stories you recently opened.")
+        case .latest: "New stories from your feeds. Open any story straight in Nook."
+        case .recommended: "Unread stories picked for your interests, using Nook’s local recommendations."
+        case .recent: "Return to the stories you recently opened."
         }
     }
 
@@ -113,17 +118,17 @@ extension NookWidgetCollection {
 
     var emptyTitle: String {
         switch self {
-        case .latest: String(localized: "A new perspective awaits")
-        case .recommended: String(localized: "You're all caught up")
-        case .recent: String(localized: "Pick up where you left off")
+        case .latest: "A new perspective awaits"
+        case .recommended: "You're all caught up"
+        case .recent: "Pick up where you left off"
         }
     }
 
     var emptyDetail: String {
         switch self {
-        case .latest: String(localized: "Add a feed in Nook to see its latest stories here.")
-        case .recommended: String(localized: "Your next unread discoveries will appear here.")
-        case .recent: String(localized: "Stories you open in Nook will be waiting here.")
+        case .latest: "Add a feed in Nook to see its latest stories here."
+        case .recommended: "Your next unread discoveries will appear here."
+        case .recent: "Stories you open in Nook will be waiting here."
         }
     }
 
@@ -176,6 +181,7 @@ struct NookReadingWidgetContent: View {
     private var isSmall: Bool { family == .systemSmall }
     private var count: Int { family == .systemLarge ? 4 : isSmall ? 1 : 2 }
     private var accent: Color { renderingMode == .fullColor ? NookWidgetStyle.accent : .primary }
+    private var localization: NookWidgetLocalization { entry.snapshot.localization }
 
     private func url(_ story: NookWidgetStory) -> URL {
         guard let libraryID = entry.snapshot.libraryID else { return WidgetShared.openAppURL }
@@ -198,6 +204,7 @@ struct NookReadingWidgetContent: View {
         .padding(.vertical, family == .systemLarge ? 14 : 12)
         .redacted(reason: entry.isPlaceholder ? .placeholder : [])
         .widgetURL(isSmall ? stories.first.map(url) ?? collection.sourceURL : collection.sourceURL)
+        .environment(\.locale, localization.locale)
     }
 
     private var shelf: some View {
@@ -221,7 +228,7 @@ struct NookReadingWidgetContent: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(item.title + ", " + item.source))
-                            .accessibilityHint(Text("Open in Nook reader"))
+                            .accessibilityHint(Text(localization.string("Open in Nook reader")))
                         }
                     }
                     .padding(.horizontal, waiting ? CGFloat(depth + 1) * 6 : 0)
@@ -256,7 +263,7 @@ struct NookReadingWidgetContent: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(accent)
                 .widgetAccentable()
-            Text(collection.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            Text(localization.string(collection.title)).font(.system(size: 11, weight: .semibold)).lineLimit(1)
                 .fixedSize(horizontal: includeBrand, vertical: false)
             Spacer(minLength: 2)
             if includeBrand {
@@ -315,18 +322,18 @@ struct NookReadingWidgetContent: View {
     }
 
     private var empty: some View {
-        let title = entry.snapshot.libraryID == nil ? String(localized: "Make room for a good read") : collection.emptyTitle
+        let title = localization.string(entry.snapshot.libraryID == nil ? "Make room for a good read" : collection.emptyTitle)
         return VStack(alignment: .leading, spacing: isSmall ? 6 : 8) {
             Spacer(minLength: 0)
             Text(title)
                 .font(.system(size: isSmall ? 15 : 20, weight: .semibold, design: NookWidgetStyle.headlineDesign(title)))
                 .lineLimit(isSmall ? 2 : 3)
                 .minimumScaleFactor(0.9)
-            Text(entry.snapshot.libraryID == nil ? String(localized: "Open Nook to connect your library.") : collection.emptyDetail)
+            Text(localization.string(entry.snapshot.libraryID == nil ? "Open Nook to connect your library." : collection.emptyDetail))
                 .font(.system(size: isSmall ? 11 : 12)).foregroundStyle(.secondary).lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Label("Open Nook", systemImage: "arrow.up.right").font(.caption.weight(.medium))
+            Label(localization.string("Open Nook"), systemImage: "arrow.up.right").font(.caption.weight(.medium))
                 .foregroundStyle(renderingMode == .fullColor ? NookWidgetStyle.accent : .primary)
                 .widgetAccentable()
         }
@@ -347,6 +354,7 @@ struct NookShortcutsContent: View {
     let snapshot: NookWidgetSnapshot
     let family: WidgetFamily
     let renderingMode: WidgetRenderingMode
+    private var localization: NookWidgetLocalization { snapshot.localization }
 
     var body: some View {
         HStack(spacing: 20) {
@@ -357,7 +365,7 @@ struct NookShortcutsContent: View {
                     .font(.system(size: 40, weight: .light, design: .rounded)).minimumScaleFactor(0.65)
                     .foregroundStyle(renderingMode == .fullColor ? NookWidgetStyle.accent : .primary)
                     .widgetAccentable()
-                Text("Unread stories").font(.caption).foregroundStyle(.secondary)
+                Text(localization.string("Unread stories")).font(.caption).foregroundStyle(.secondary)
             }
             if family != .systemSmall {
                 VStack(spacing: 7) {
@@ -365,7 +373,7 @@ struct NookShortcutsContent: View {
                         Link(destination: WidgetShared.sourceURL(source)) {
                             HStack(spacing: 7) {
                                 Image(systemName: source.systemImage).frame(width: 15).widgetAccentable()
-                                Text(LocalizedStringKey(source.title)).lineLimit(1)
+                                Text(localization.string(source.title)).lineLimit(1)
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
                             }
@@ -379,21 +387,24 @@ struct NookShortcutsContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .environment(\.locale, localization.locale)
     }
 }
 
 extension NookWidgetSnapshot {
     /// Widget gallery and redacted placeholders only. Timelines always use disk.
     static var preview: Self {
-        let titles = [String(localized: "Small discoveries, new perspectives"),
-                      String(localized: "A quieter way to keep up with the world"),
-                      String(localized: "The ideas worth coming back to"),
-                      String(localized: "What will you read next?")]
+        let language = NookWidgetStorage.read(from: NookWidgetStorage.fileURL)?.languageIdentifier
+        let localization = NookWidgetLocalization(languageIdentifier: language)
+        let titles = ["Small discoveries, new perspectives",
+                      "A quieter way to keep up with the world",
+                      "The ideas worth coming back to",
+                      "What will you read next?"].map { localization.string($0) }
         let rows = titles.enumerated().map { index, title in
             NookWidgetStory(id: "preview-\(index)", title: title, source: "Nook Journal",
                             publishedAt: .now.addingTimeInterval(-Double(index) * 3600), isUnread: true)
         }
-        return Self(unreadCount: 24, latest: rows, recommended: rows, recent: rows)
+        return Self(languageIdentifier: language, unreadCount: 24, latest: rows, recommended: rows, recent: rows)
     }
 }
 

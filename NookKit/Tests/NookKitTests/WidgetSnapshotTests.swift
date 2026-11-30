@@ -56,4 +56,66 @@ struct WidgetSnapshotTests {
         try Data(repeating: 0, count: 256_001).write(to: url)
         #expect(NookWidgetStorage.read(from: url) == nil)
     }
+
+    @Test("Language-only changes publish without changing stories or their reader links")
+    func languageChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("ReadingSnapshot.json")
+        let story = NookWidgetStory(id: "article", title: "원문 제목", source: "피드",
+            publishedAt: Date(timeIntervalSince1970: 123), isUnread: true)
+        let original = NookWidgetSnapshot(libraryID: "library", languageIdentifier: "ko", unreadCount: 1,
+            latest: [story], recommended: [story], recent: [story])
+        #expect(try NookWidgetStorage.write(original, to: url))
+        var updated = original
+        for language: String? in ["en", "ko", nil] {
+            updated.languageIdentifier = language
+            #expect(try NookWidgetStorage.write(updated, to: url))
+            #expect(try !NookWidgetStorage.write(updated, to: url))
+            let saved = try #require(NookWidgetStorage.read(from: url))
+            #expect(saved.languageIdentifier == language)
+            #expect(saved.libraryID == original.libraryID)
+            #expect(saved.unreadCount == original.unreadCount)
+            for collection in NookWidgetCollection.allCases {
+                #expect(saved.stories(for: collection) == [story])
+            }
+        }
+    }
+
+    @Test("Existing snapshots without a language remain readable")
+    func legacyLanguage() throws {
+        let original = NookWidgetSnapshot(libraryID: "legacy", unreadCount: 42)
+        var document = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as? [String: Any])
+        document.removeValue(forKey: "languageIdentifier")
+        let decoded = try JSONDecoder().decode(NookWidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: document))
+        #expect(decoded == original)
+        #expect(decoded.languageIdentifier == nil)
+        #expect(decoded.localization.locale == .autoupdatingCurrent)
+    }
+
+    @Test("One widget process resolves each entry's language independently of cached bundle preferences")
+    func localization() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".bundle")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let info: [String: Any] = ["CFBundleIdentifier": "com.nook.test.widget-language",
+            "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "ko"]]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: root.appendingPathComponent("Info.plist"))
+        for (language, title) in [("en", "Latest stories"), ("ko", "최신 글")] {
+            let folder = root.appendingPathComponent(language + ".lproj")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: ["Latest stories": title], format: .xml, options: 0)
+                .write(to: folder.appendingPathComponent("Localizable.strings"))
+        }
+        let bundle = try #require(Bundle(url: root))
+        // Prime Foundation's process-language lookup before switching entry locales.
+        _ = bundle.localizedString(forKey: "Latest stories", value: nil, table: nil)
+        for (language, expected) in [("ko", "최신 글"), ("en", "Latest stories"), ("ko", "최신 글"), ("ja", "Latest stories")] {
+            let localization = NookWidgetLocalization(languageIdentifier: language)
+            #expect(localization.string("Latest stories", bundle: bundle) == expected)
+            #expect(localization.string("Missing key", bundle: bundle) == "Missing key")
+            #expect(localization.locale.identifier == language)
+        }
+    }
 }

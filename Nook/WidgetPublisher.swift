@@ -13,6 +13,7 @@ final class NookWidgetPublisher {
     private let writer = Writer()
     private let recommendations = MagazineRecommendationController()
     private var personalized = UserDefaults.standard.object(forKey: MagazineRecommendationController.enabledKey) as? Bool ?? true
+    private var language = AppLanguage.current
     private static let log = Logger(subsystem: "com.tim.nook", category: "widgets")
 
     func start() {
@@ -23,6 +24,8 @@ final class NookWidgetPublisher {
                 Task { @MainActor in self?.preferencesChanged() }
             }
         Task {
+            // Update existing rows before library bootstrap/ranking can delay it.
+            await publish()
             await ReaderStore.shared.bootstrap()
             observe()
             schedule()
@@ -47,6 +50,11 @@ final class NookWidgetPublisher {
     }
 
     private func preferencesChanged() {
+        let selectedLanguage = AppLanguage.current
+        if selectedLanguage != language {
+            language = selectedLanguage
+            Task { await publish() }
+        }
         let enabled = UserDefaults.standard.object(forKey: MagazineRecommendationController.enabledKey) as? Bool ?? true
         let feedbackChanged = recommendations.reloadStoredHistory()
         guard enabled != personalized || feedbackChanged else { return }
@@ -116,7 +124,8 @@ final class NookWidgetPublisher {
         }
     }
 
-    private func publish(_ snapshot: NookWidgetSnapshot) async {
+    /// A nil snapshot updates only language, preserving the published collections.
+    private func publish(_ snapshot: NookWidgetSnapshot? = nil) async {
         do {
             if try await writer.write(snapshot) {
                 #if DEBUG
@@ -130,15 +139,24 @@ final class NookWidgetPublisher {
     }
 
     private actor Writer {
-        func write(_ snapshot: NookWidgetSnapshot) throws -> Bool {
+        func write(_ snapshot: NookWidgetSnapshot?) throws -> Bool {
+            let url = try snapshotURL()
+            var snapshot = snapshot ?? NookWidgetStorage.read(from: url) ?? NookWidgetSnapshot()
+            // Stamp at the serialized write, not before an awaited ranking run:
+            // an older computation must never restore the previous UI language.
+            let language = AppLanguage.current
+            snapshot.languageIdentifier = language == .system ? nil : language.rawValue
+            return try NookWidgetStorage.write(snapshot, to: url)
+        }
+
+        private func snapshotURL() throws -> URL {
             #if DEBUG
             if let path = PerfLaunch.value(for: "-NookPerfLibrary") {
-                return try NookWidgetStorage.write(snapshot, to: URL(fileURLWithPath: path)
-                    .appendingPathComponent(".nook-perf-widget.json"))
+                return URL(fileURLWithPath: path).appendingPathComponent(".nook-perf-widget.json")
             }
             #endif
             guard let url = NookWidgetStorage.fileURL else { throw CocoaError(.fileNoSuchFile) }
-            return try NookWidgetStorage.write(snapshot, to: url)
+            return url
         }
     }
 }
