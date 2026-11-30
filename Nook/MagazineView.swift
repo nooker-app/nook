@@ -903,7 +903,11 @@ struct MagazineView: View {
                                     enterLibraryCollection(feed.displayTitle) { store.selectFeed(feed.id) }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 12) {
-                                        Label(feed.displayTitle, systemImage: feed.systemImage).font(.headline)
+                                        HStack(spacing: 8) {
+                                            MagazineFeedIcon(feedID: feed.id, title: feed.displayTitle,
+                                                             fallbackSystemImage: feed.systemImage)
+                                            Text(feed.displayTitle).font(.headline)
+                                        }
                                         Text(feed.siteDescription).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                                         Text("\(store.unreadCount(feedID: feed.id)) unread").font(.caption).foregroundStyle(.secondary)
                                     }
@@ -1058,6 +1062,40 @@ struct MagazineMatch: ViewModifier {
     }
 }
 
+/// Observe favicon arrivals here, below the card's Equatable boundary. The
+/// shared store already loads, caches and deduplicates icons for Classic.
+struct MagazineFeedIcon: View {
+    let feedID: Feed.ID
+    let title: String
+    var fallbackSystemImage: String?
+    private let store = ReaderStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let icon = store.feed(for: feedID).flatMap { store.faviconImage(for: $0) }
+        ZStack {
+            if let icon {
+                icon.resizable().scaledToFit().padding(2)
+                    .transition(.opacity)
+            } else if let fallbackSystemImage {
+                Image(systemName: fallbackSystemImage)
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            } else if let initial = title.first {
+                Text(String(initial).uppercased())
+                    .font(.system(size: 11, weight: .bold))
+            } else {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 23, height: 23)
+        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: icon != nil)
+        .accessibilityHidden(true)
+    }
+}
+
 struct MagazineArticleHeading: View {
     let article: Article
     let feedTitle: String
@@ -1073,10 +1111,7 @@ struct MagazineArticleHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Text(String(feedTitle.prefix(1)).uppercased())
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 23, height: 23)
-                    .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                MagazineFeedIcon(feedID: article.feedID, title: feedTitle)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(feedTitle).font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary).lineLimit(1)
