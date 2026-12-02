@@ -6,6 +6,50 @@ import MachO
 /// WidgetKit may keep an extension alive across replacement of its app bundle.
 /// Never archive a view using old machine code with the new bundle's resources.
 public enum NookWidgetRuntime {
+    // A metadata-only release can have exactly the same Mach-O UUID. WidgetKit
+    // still archives the version cached by Bundle when the process started.
+    private static let runningBundleIdentity = BundleIdentity(Bundle.main.infoDictionary)
+
+    public static func captureRunningBundleIdentity() {
+        _ = runningBundleIdentity
+    }
+
+    public static func installationWasReplaced() -> Bool {
+        #if os(macOS)
+        let infoURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+        return bundleWasReplaced(running: runningBundleIdentity, installedInfoURL: infoURL)
+            || executableWasReplaced()
+        #else
+        return false
+        #endif
+    }
+
+    struct BundleIdentity: Equatable, Sendable {
+        let identifier: String
+        let version: String
+        let build: String
+
+        init?(_ info: [String: Any]?) {
+            guard let identifier = info?["CFBundleIdentifier"] as? String, !identifier.isEmpty,
+                  let version = info?["CFBundleShortVersionString"] as? String, !version.isEmpty,
+                  let build = info?["CFBundleVersion"] as? String, !build.isEmpty else { return nil }
+            self.identifier = identifier
+            self.version = version
+            self.build = build
+        }
+    }
+
+    static func bundleWasReplaced(running: BundleIdentity?, installedInfoURL: URL) -> Bool {
+        guard let running, let file = try? FileHandle(forReadingFrom: installedInfoURL) else { return false }
+        defer { try? file.close() }
+        // Do not create another Bundle for the same URL: Foundation caches its
+        // Info.plist too. Read the installed file directly, with a strict bound.
+        guard let data = try? file.read(upToCount: 65_537), data.count <= 65_536,
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let installed = BundleIdentity(info), installed.identifier == running.identifier else { return false }
+        return running != installed
+    }
+
     public static func needsTimelineReload(build: String, lastReloadedBuild: String?) -> Bool {
         !build.isEmpty && build != lastReloadedBuild
     }

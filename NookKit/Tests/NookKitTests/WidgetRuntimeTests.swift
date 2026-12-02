@@ -4,6 +4,42 @@ import Testing
 
 @Suite("Widget update recovery")
 struct WidgetRuntimeTests {
+    @Test("Metadata-only updates retire a process even when its executable is unchanged")
+    func bundleVersion() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let info = ["CFBundleIdentifier": "com.tim.nook.NookWidget",
+                    "CFBundleShortVersionString": "0.1.80", "CFBundleVersion": "84"]
+        let running = try #require(NookWidgetRuntime.BundleIdentity(info))
+        func write(_ changes: [String: String] = [:]) throws {
+            let data = try PropertyListSerialization.data(fromPropertyList: info.merging(changes) { _, new in new },
+                                                         format: .binary, options: 0)
+            try data.write(to: url, options: .atomic)
+        }
+        func replaced() -> Bool {
+            NookWidgetRuntime.bundleWasReplaced(running: running, installedInfoURL: url)
+        }
+        try write()
+        #expect(!replaced())
+        try write(["CFBundleShortVersionString": "0.1.81", "CFBundleVersion": "85"])
+        #expect(replaced())
+        try write(["CFBundleVersion": "85"])
+        #expect(replaced())
+        try write(["CFBundleShortVersionString": "0.1.81"])
+        #expect(replaced())
+        try write(["CFBundleIdentifier": "another.widget", "CFBundleVersion": "85"])
+        #expect(!replaced())
+        try write(["CFBundleVersion": ""])
+        #expect(!replaced())
+        try Data("incomplete plist".utf8).write(to: url)
+        #expect(!replaced())
+        try Data(repeating: 0, count: 65_537).write(to: url)
+        #expect(!replaced())
+        try FileManager.default.removeItem(at: url)
+        #expect(!replaced())
+        #expect(NookWidgetRuntime.BundleIdentity(nil) == nil)
+    }
+
     @Test("An update reloads even unchanged content, once per build")
     func reload() {
         #expect(NookWidgetRuntime.needsTimelineReload(build: "0.1.76/80", lastReloadedBuild: "0.1.75/79"))

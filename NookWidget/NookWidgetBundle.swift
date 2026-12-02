@@ -10,6 +10,10 @@ import SwiftUI
 
 @main
 struct NookWidgetBundle: WidgetBundle {
+    init() {
+        NookWidgetRuntime.captureRunningBundleIdentity()
+    }
+
     var body: some Widget {
         NookWidget()
         NookLatestWidget()

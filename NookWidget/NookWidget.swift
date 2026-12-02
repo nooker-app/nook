@@ -11,17 +11,17 @@ struct NookEntry: TimelineEntry {
 
 struct NookProvider: TimelineProvider {
     func placeholder(in context: Context) -> NookEntry {
-        retireReplacedExecutable()
+        retireReplacedInstallation()
         return NookEntry(date: .now, snapshot: .preview, isPlaceholder: true)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (NookEntry) -> Void) {
-        retireReplacedExecutable()
+        retireReplacedInstallation()
         completion(NookEntry(date: .now, snapshot: context.isPreview ? .preview : load()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NookEntry>) -> Void) {
-        retireReplacedExecutable()
+        retireReplacedInstallation()
         completion(Timeline(entries: [NookEntry(date: .now, snapshot: load())],
                             policy: .after(Date.now.addingTimeInterval(15 * 60))))
     }
@@ -30,13 +30,13 @@ struct NookProvider: TimelineProvider {
         NookWidgetStorage.read(from: NookWidgetStorage.fileURL) ?? NookWidgetSnapshot()
     }
 
-    private func retireReplacedExecutable() {
+    private func retireReplacedInstallation() {
         // chronod restarts this read-only extension. Do not signal another
         // process, reset WidgetKit's database, or touch the library/container.
         guard Bundle.main.bundleIdentifier == "com.tim.nook.NookWidget" else { return }
-        if NookWidgetRuntime.executableWasReplaced() {
+        if NookWidgetRuntime.installationWasReplaced() {
             Logger(subsystem: "com.tim.nook", category: "widgets")
-                .notice("Installed widget executable changed; restarting the extension")
+                .notice("Installed widget version or executable changed; restarting the extension")
             exit(EXIT_SUCCESS)
         }
     }
