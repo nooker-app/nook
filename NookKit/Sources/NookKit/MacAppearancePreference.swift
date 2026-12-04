@@ -25,8 +25,8 @@ public struct MacAppearanceValues: Equatable, Sendable {
     public var density: MagazineDensity
 }
 
-/// Live values drive the real window. Persistence changes only on Apply;
-/// cancelling rolls back appearance, never library content or reading actions.
+/// Every appearance choice is saved when it changes, independently of panel
+/// visibility or app lifetime. Restoration is an explicit, also-persisted edit.
 @MainActor @Observable
 public final class MacAppearancePreference {
     public static let layoutKey = "macLayoutMode"
@@ -34,10 +34,14 @@ public final class MacAppearancePreference {
     public static let navigationKey = "magazineNavigationPosition"
     public static let densityKey = "magazineDensity"
 
-    public var values: MacAppearanceValues
-    public private(set) var isEditing = false
+    public var values: MacAppearanceValues {
+        didSet {
+            guard values != oldValue else { return }
+            persist()
+        }
+    }
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var original: MacAppearanceValues?
+    private var original: MacAppearanceValues?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -49,25 +53,25 @@ public final class MacAppearancePreference {
     }
 
     public func begin() {
-        guard !isEditing else { return }
+        guard original == nil else { return }
         original = values
-        isEditing = true
     }
 
-    public func commit() {
+    private func persist() {
         defaults.set(values.layout.rawValue, forKey: Self.layoutKey)
         defaults.set(values.window.rawValue, forKey: Self.windowKey)
         defaults.set(values.navigation.rawValue, forKey: Self.navigationKey)
         defaults.set(values.density.rawValue, forKey: Self.densityKey)
-        original = nil
-        isEditing = false
     }
 
+    public var canRestore: Bool { original.map { $0 != values } ?? false }
     public var originalLayout: MacLayoutMode { original?.layout ?? values.layout }
 
-    public func cancel() {
+    public func restore() {
         if let original { values = original }
+    }
+
+    public func end() {
         original = nil
-        isEditing = false
     }
 }

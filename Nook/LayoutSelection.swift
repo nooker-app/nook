@@ -79,7 +79,7 @@ final class LayoutSelectionCoordinator {
         applicationIssue = nil
     }
 
-    func previewLayout(_ choice: MacLayoutMode) {
+    func selectLayout(_ choice: MacLayoutMode) {
         guard choice != layout, canChangeLayout() else { return }
         transferReader()
         appearance.values.layout = choice
@@ -103,26 +103,23 @@ final class LayoutSelectionCoordinator {
         readerRequest = .init(articleID: articleID, recommendation: false)
     }
 
-    func applyAppearance() {
-        appearanceTour.finish()
-        appearance.commit()
-        preference.apply(layout)
-        showsIntroduction = false
+    func closeAppearancePanel(finishTour: Bool = false) {
+        if finishTour { appearanceTour.finish() }
+        appearance.end()
         showsAppearancePanel = false
         applicationIssue = nil
-        deliverPendingURLs()
+        if showsIntroduction { later() }
     }
 
-    func cancelAppearance() {
+    func restoreAppearance() {
+        guard appearance.canRestore else { return }
         if appearance.originalLayout != layout {
             guard canChangeLayout() else { return }
             transferReader()
         }
-        appearance.cancel()
-        appearanceTour.finish()
-        showsAppearancePanel = false
+        appearance.restore()
+        appearanceTour.reconcile(layout: layout)
         applicationIssue = nil
-        if showsIntroduction { later() }
     }
 
     func later() {
@@ -133,10 +130,7 @@ final class LayoutSelectionCoordinator {
 
     func canClose() -> Bool {
         guard prepareToLeave?() != false else { return false }
-        if appearance.isEditing {
-            cancelAppearance()
-            return !appearance.isEditing
-        }
+        closeAppearancePanel(finishTour: true)
         return true
     }
 
@@ -237,7 +231,7 @@ struct LayoutRootView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Customize appearance", systemImage: "slider.horizontal.3") {
-                    if selection.showsAppearancePanel { selection.showsAppearancePanel = false }
+                    if selection.showsAppearancePanel { selection.closeAppearancePanel() }
                     else { selection.beginAppearanceEditing() }
                 }
                 .help("Customize appearance")
@@ -266,10 +260,11 @@ private struct LiveAppearancePanel: View {
                 .labelStyle(.iconOnly).buttonStyle(.plain).pointerStyle(.link)
                 .help("Show appearance tour")
                 .accessibilityIdentifier("appearance-tour-replay")
-                Button("Hide appearance controls", systemImage: "sidebar.right") {
-                    coordinator.showsAppearancePanel = false
+                Button("Close appearance controls", systemImage: "sidebar.right") {
+                    coordinator.closeAppearancePanel()
                 }
                 .labelStyle(.iconOnly).buttonStyle(.plain).pointerStyle(.link)
+                .help("Close appearance controls")
             }.padding(20)
             Divider().opacity(0.5)
             ScrollViewReader { proxy in
@@ -278,7 +273,7 @@ private struct LiveAppearancePanel: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Make Nook yours.")
                             .font(.system(size: 25, weight: .semibold, design: .serif))
-                        Text("See changes here as you read. Keep what feels right.")
+                        Text("Make yourself at home. Every choice is saved automatically.")
                             .font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -341,14 +336,20 @@ private struct LiveAppearancePanel: View {
             }
             Divider().opacity(0.5)
             VStack(spacing: 12) {
+                Label("Changes saved automatically", systemImage: "checkmark.circle")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
-                    Button("Cancel") { coordinator.cancelAppearance() }
+                    Button("Restore previous") { coordinator.restoreAppearance() }
                         .buttonStyle(.glass)
+                        .disabled(!appearance.canRestore)
+                        .help("Restore previous appearance")
                     Spacer()
-                    Button("Apply appearance") { coordinator.applyAppearance() }
+                    Button("Done") { coordinator.closeAppearancePanel(finishTour: true) }
                         .buttonStyle(.glassProminent)
                 }.controlSize(.large)
-                Text("Only appearance changes are undone when you cancel.")
+                Text("Your choices stay when you close this panel or reopen Nook.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(20)
@@ -366,7 +367,7 @@ private struct LiveAppearancePanel: View {
 
     private func layoutChoice(_ mode: MacLayoutMode) -> some View {
         Button {
-            coordinator.previewLayout(mode)
+            coordinator.selectLayout(mode)
         } label: {
             VStack(spacing: 9) {
                 LayoutSkeleton(layout: mode, replay: 0)

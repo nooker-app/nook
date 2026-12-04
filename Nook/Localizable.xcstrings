@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Restore previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 전으로"
+          }
+        }
+      }
+    },
+    "Restore previous appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "패널을 열기 전 모양으로 되돌리기"
+          }
+        }
+      }
+    },
     "Show appearance tour": {
       "extractionState": "manual",
       "localizations": {
@@ -100,13 +122,13 @@
         }
       }
     },
-    "Keep what feels right": {
+    "Already saved, just for you": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "마음에 드는 모습으로"
+            "value": "이미 저장됐어요"
           }
         }
       }
@@ -144,13 +166,13 @@
         }
       }
     },
-    "Apply appearance saves your choices. Cancel restores only the look. Use the question mark above to revisit this tour anytime.": {
+    "Every choice is saved automatically, even when you close this panel or restart Nook. Restore previous appearance brings back the look from when you opened this panel.": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "‘이 모습으로 사용’을 누르면 저장돼요. 취소하면 모양만 돌아가요. 위의 물음표로 이 안내를 언제든 다시 볼 수 있어요."
+            "value": "선택할 때마다 바로 저장돼요. 패널을 닫거나 앱을 다시 열어도 유지돼요. ‘변경 전으로’를 누르면 이 패널을 열었을 때의 모양으로 돌아가요."
           }
         }
       }
@@ -166,13 +188,13 @@
         }
       }
     },
-    "Hide appearance controls": {
+    "Close appearance controls": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모양 조정 패널 접기"
+            "value": "모양 패널 닫기"
           }
         }
       }
@@ -188,13 +210,13 @@
         }
       }
     },
-    "See changes here as you read. Keep what feels right.": {
+    "Make yourself at home. Every choice is saved automatically.": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "읽던 화면에서 바로 바꿔 보고, 마음에 드는 모습으로 사용하세요."
+            "value": "나에게 맞게 바꿔 보세요. 선택한 모양은 바로 저장돼요."
           }
         }
       }
@@ -331,24 +353,24 @@
         }
       }
     },
-    "Apply appearance": {
+    "Changes saved automatically": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 모습으로 사용"
+            "value": "변경사항 자동 저장됨"
           }
         }
       }
     },
-    "Only appearance changes are undone when you cancel.": {
+    "Your choices stay when you close this panel or reopen Nook.": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "취소하면 모양만 돌아가요. 읽거나 작성한 내용은 유지돼요."
+            "value": "패널을 닫거나 Nook를 다시 열어도 이 모습이 유지돼요."
           }
         }
       }

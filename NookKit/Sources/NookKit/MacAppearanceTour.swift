@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Guidance is independent of the appearance transaction: finishing or skipping
-/// the tour never applies, cancels, or changes the user's appearance choices.
+/// Guidance is independent of appearance persistence: finishing or skipping
+/// the tour never changes the user's automatically saved choices.
 @MainActor @Observable
 public final class MacAppearanceTour {
     public enum Step: String, Hashable, Sendable {

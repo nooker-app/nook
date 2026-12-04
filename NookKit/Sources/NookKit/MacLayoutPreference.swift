@@ -1,6 +1,7 @@
 import Foundation
 
-/// Previewing a layout never writes this preference. Only Apply or Later does.
+/// Tracks layout introduction acknowledgement. Live appearance choices are
+/// persisted independently by MacAppearancePreference.
 /// Capture before bootstrap creates the installation's device identity.
 @MainActor
 public struct MacLayoutPreference {
