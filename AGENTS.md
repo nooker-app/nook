@@ -80,6 +80,7 @@ Nook is a native macOS RSS reader. Keep it native.
 - macOS may log `com.apple.linkd.autoShortcut` or App Intents registration errors during debug runs. Treat them as OS/App Intents noise unless there is a matching app crash or user-visible failure.
 - If a UI action appears inert, verify both the SwiftUI action path and whether the native panel/sheet is being presented from a valid window context.
 - Do not leave user-facing app launches with preference overrides such as `-markReadOnOpen NO`. UserDefaults' argument domain outranks saved settings, making settings appear to revert. Use an isolated harness for QA overrides and launch the app normally before handing it back.
+- User-facing local builds and widget/deep-link targets must use the same app bundle path. Launch Services can open `/Applications/Nook.app` alongside an already running DerivedData copy with the same bundle identifier, producing a second window that looks like a restart. For handoff, normally quit duplicate copies, install the verified signed build at the registered app path with a rollback copy, and launch that path. Verify default URL routing preserves both the running PID and reader window ID; a URL explicitly directed to the test bundle does not verify widget routing.
 
 ## Build And Verification
 
