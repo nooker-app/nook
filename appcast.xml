@@ -6,6 +6,15 @@
     <description>Nook software updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.1.82</title>
+      <sparkle:version>86</sparkle:version>
+      <sparkle:shortVersionString>0.1.82</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/nooker-app/nook/releases/tag/v0.1.82</sparkle:releaseNotesLink>
+      <pubDate>Fri, 04 Dec 2026 02:42:46 +0000</pubDate>
+      <enclosure url="https://github.com/nooker-app/nook/releases/download/v0.1.82/Nook-0.1.82.dmg" sparkle:edSignature="mupWm9rH9QtU8j3t3dqdZbILGJJtGnpu1JA/XzOhjCtjQpdcksRSMmGC4EAw7xfrgtapcxXz0NMo19Xx5my0BA==" length="30675235" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.81</title>
       <sparkle:version>85</sparkle:version>
       <sparkle:shortVersionString>0.1.81</sparkle:shortVersionString>
