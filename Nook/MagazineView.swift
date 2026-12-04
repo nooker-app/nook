@@ -774,7 +774,13 @@ struct MagazineView: View {
     private var collectionTabs: some View {
         HStack(spacing: 4) {
             ForEach(SmartSource.library) { source in
-                Button { store.selectSmartSource(source) } label: {
+                Button {
+                    if store.smartSelection == source {
+                        scrollCurrentTabToTop()
+                    } else {
+                        store.selectSmartSource(source)
+                    }
+                } label: {
                     Label(source.title, systemImage: source.systemImage)
                         .font(.system(size: 12, weight: .medium)).labelStyle(.titleAndIcon)
                         .foregroundStyle(store.smartSelection == source ? NookTheme.accent : .secondary)
