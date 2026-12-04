@@ -32,6 +32,7 @@ struct MagazineView: View {
     @State private var importRequest: MagazineOPMLImportRequest?
     @State private var imagePresenter = ArticleImagePresenter()
     @State private var draftSession: BetaDraftSession?
+    @State private var studioScrollToTopRequest = 0
     @Namespace private var navigationSelection
     @Namespace private var readingOrderSelection
     @State private var scrollPosition = ScrollPosition(edge: .top)
@@ -91,6 +92,10 @@ struct MagazineView: View {
             Button {
                 guard draftSession?.flush() != false else { return }
                 if opened != nil { closeArticle() }
+                if item == tab {
+                    scrollCurrentTabToTop()
+                    return
+                }
                 pendingRecommendation = nil
                 if item == .library { libraryScope = nil }
                 if (item == .magazine || item == .map) && (tab == .library || libraryScope != nil) {
@@ -122,6 +127,22 @@ struct MagazineView: View {
         }
         .padding(3)
         .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.05), value: tab)
+    }
+
+    private func scrollCurrentTabToTop() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            switch tab {
+            case .magazine:
+                scrollPosition.scrollTo(edge: .top)
+            case .library:
+                if libraryScope != nil { scrollPosition.scrollTo(edge: .top) }
+                else { libraryPosition.scrollTo(edge: .top) }
+            case .studio:
+                studioScrollToTopRequest += 1
+            case .map:
+                break
+            }
+        }
     }
 
     private var navigationRail: some View {
@@ -448,7 +469,9 @@ struct MagazineView: View {
                 magazine.safeAreaInset(edge: .top, spacing: 0) { libraryBreadcrumb }
             } else { library }
         case .studio:
-            BetaStudioView(store: plus, session: $draftSession) { openWindow(id: "settings") }
+            BetaStudioView(store: plus, session: $draftSession, scrollToTopRequest: studioScrollToTopRequest) {
+                openWindow(id: "settings")
+            }
         }
     }
 

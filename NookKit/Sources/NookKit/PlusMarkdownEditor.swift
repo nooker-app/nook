@@ -91,6 +91,7 @@ final class PlusMarkdownEditorHandle {
         ((@escaping (String, NSRange) -> PlusMarkdownEdit.Transaction) -> Void)?
     fileprivate var takeFocus: (() -> Void)?
     fileprivate var selectRange: ((NSRange) -> Void)?
+    fileprivate var scrollToTopAction: (() -> Void)?
 
     /// Whether an editor is attached. False before the editor appears, which is when a
     /// button would otherwise look enabled and do nothing.
@@ -117,6 +118,11 @@ final class PlusMarkdownEditorHandle {
 
     func select(_ range: NSRange) {
         selectRange?(range)
+    }
+
+    /// Reveal the beginning without moving the caret or changing keyboard focus.
+    func scrollToTop() {
+        scrollToTopAction?()
     }
 }
 
@@ -1260,6 +1266,9 @@ enum EditorTextArrival: Equatable {
                     view.setSelectedRange(range)
                     view.scrollRangeToVisible(range)
                     view.window?.makeFirstResponder(view)
+                }
+                handle?.scrollToTopAction = { [weak view] in
+                    view?.scrollRangeToVisible(NSRange(location: 0, length: 0))
                 }
                 return scroll
             }

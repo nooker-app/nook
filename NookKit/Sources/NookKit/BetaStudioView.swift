@@ -8,11 +8,13 @@ import SwiftUI
 public struct BetaStudioView: View {
     @Bindable private var store: PlusStore
     @Binding private var session: BetaDraftSession?
+    private let scrollToTopRequest: Int
     private let openSettings: () -> Void
 
-    public init(store: PlusStore, session: Binding<BetaDraftSession?>, openSettings: @escaping () -> Void) {
+    public init(store: PlusStore, session: Binding<BetaDraftSession?>, scrollToTopRequest: Int = 0, openSettings: @escaping () -> Void) {
         self.store = store
         _session = session
+        self.scrollToTopRequest = scrollToTopRequest
         self.openSettings = openSettings
     }
 
@@ -21,6 +23,7 @@ public struct BetaStudioView: View {
     @State private var search = ""
     @State private var loading = false
     @State private var shelfPosition = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var searchFocused: Bool
 
     private enum ShelfFilter: String, CaseIterable {
@@ -30,13 +33,13 @@ public struct BetaStudioView: View {
     public var body: some View {
         Group {
             if let session {
-                BetaWritingCanvas(store: store, session: session) {
+                BetaWritingCanvas(store: store, session: session, scrollToTopRequest: scrollToTopRequest) {
                     guard session.flush() else { return }
                     self.session = nil
                     store.loadDrafts()
                 }
             } else if let selectedPost {
-                BetaPublishedPostView(record: selectedPost, publicationURL: store.publicationURL) {
+                BetaPublishedPostView(record: selectedPost, publicationURL: store.publicationURL, scrollToTopRequest: scrollToTopRequest) {
                     self.selectedPost = nil
                 }
             } else {
@@ -160,6 +163,11 @@ public struct BetaStudioView: View {
             .padding(40).frame(maxWidth: 1280).frame(maxWidth: .infinity)
         }
         .scrollPosition($shelfPosition)
+        .onChange(of: scrollToTopRequest) { _, _ in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                shelfPosition.scrollTo(edge: .top)
+            }
+        }
     }
 
     private func sectionHeading(_ title: LocalizedStringKey, count: Int, icon: String) -> some View {
@@ -204,7 +212,10 @@ public struct BetaStudioView: View {
 private struct BetaPublishedPostView: View {
     let record: ATRecord<ArticleRecord>
     let publicationURL: String?
+    let scrollToTopRequest: Int
     let onClose: () -> Void
+    @State private var scrollPosition = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
 
     private var url: URL? {
@@ -234,6 +245,12 @@ private struct BetaPublishedPostView: View {
                     Divider()
                     BetaMarkdownPreview(markdown: record.value.content, baseURL: url)
                 }.padding(40).frame(maxWidth: 900).frame(maxWidth: .infinity)
+            }
+            .scrollPosition($scrollPosition)
+            .onChange(of: scrollToTopRequest) { _, _ in
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                    scrollPosition.scrollTo(edge: .top)
+                }
             }
         }.background(NookTheme.canvas)
     }
@@ -285,10 +302,12 @@ private struct BetaMarkdownPreview: View {
 private struct BetaWritingCanvas: View {
     @Bindable var store: PlusStore
     @Bindable var session: BetaDraftSession
+    let scrollToTopRequest: Int
     let onClose: () -> Void
     @State private var editor = PlusMarkdownEditorHandle()
     @State private var details = false
     @State private var preview = false
+    @State private var previewPosition = ScrollPosition(edge: .top)
     @State private var slugField = PlusSlugField()
 
     @FocusState private var focusedField: Field?
@@ -341,6 +360,7 @@ private struct BetaWritingCanvas: View {
                                 BetaMarkdownPreview(markdown: session.draft.markdown)
                                     .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                             }
+                            .scrollPosition($previewPosition)
                         }
                     }
                     .padding(18)
@@ -374,6 +394,15 @@ private struct BetaWritingCanvas: View {
         }
         .background(NookTheme.canvas)
         .disabled(session.isPublishing)
+        .onChange(of: scrollToTopRequest) { _, _ in
+            if preview {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                    previewPosition.scrollTo(edge: .top)
+                }
+            } else {
+                editor.scrollToTop()
+            }
+        }
         .onAppear {
             slugField.fallback = PlusSlug.dated(Date(), avoiding: Set(store.articles.map(\.value.slug)))
             slugField.titleChanged(to: session.draft.title)
