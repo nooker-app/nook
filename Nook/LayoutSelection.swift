@@ -55,7 +55,6 @@ final class LayoutSelectionCoordinator {
         showsIntroduction = preference.needsIntroduction
         isExistingInstallation = preference.isExistingInstallation
         if showsIntroduction {
-            appearance.begin()
             showsAppearancePanel = true
         }
     }
@@ -74,7 +73,6 @@ final class LayoutSelectionCoordinator {
     }
 
     func beginAppearanceEditing() {
-        appearance.begin()
         showsAppearancePanel = true
         applicationIssue = nil
     }
@@ -105,21 +103,9 @@ final class LayoutSelectionCoordinator {
 
     func closeAppearancePanel(finishTour: Bool = false) {
         if finishTour { appearanceTour.finish() }
-        appearance.end()
         showsAppearancePanel = false
         applicationIssue = nil
         if showsIntroduction { later() }
-    }
-
-    func restoreAppearance() {
-        guard appearance.canRestore else { return }
-        if appearance.originalLayout != layout {
-            guard canChangeLayout() else { return }
-            transferReader()
-        }
-        appearance.restore()
-        appearanceTour.reconcile(layout: layout)
-        applicationIssue = nil
     }
 
     func later() {
@@ -326,7 +312,7 @@ private struct LiveAppearancePanel: View {
                 }.padding(20)
             }
             .task(id: coordinator.appearanceTour.step) {
-                guard let step = coordinator.appearanceTour.step, step != .finish else { return }
+                guard let step = coordinator.appearanceTour.step else { return }
                 await Task.yield()
                 guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
@@ -334,26 +320,6 @@ private struct LiveAppearancePanel: View {
                 }
             }
             }
-            Divider().opacity(0.5)
-            VStack(spacing: 12) {
-                Label("Changes saved automatically", systemImage: "checkmark.circle")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack {
-                    Button("Restore previous") { coordinator.restoreAppearance() }
-                        .buttonStyle(.glass)
-                        .disabled(!appearance.canRestore)
-                        .help("Restore previous appearance")
-                    Spacer()
-                    Button("Done") { coordinator.closeAppearancePanel(finishTour: true) }
-                        .buttonStyle(.glassProminent)
-                }.controlSize(.large)
-                Text("Your choices stay when you close this panel or reopen Nook.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }.padding(20)
-                .appearanceTourTarget(.finish)
         }
         .background(.regularMaterial)
         .overlay(alignment: .leading) { Divider().opacity(0.5) }

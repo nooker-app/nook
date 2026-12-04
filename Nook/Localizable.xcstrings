@@ -1,28 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Restore previous": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "변경 전으로"
-          }
-        }
-      }
-    },
-    "Restore previous appearance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "패널을 열기 전 모양으로 되돌리기"
-          }
-        }
-      }
-    },
     "Show appearance tour": {
       "extractionState": "manual",
       "localizations": {
@@ -122,17 +100,6 @@
         }
       }
     },
-    "Already saved, just for you": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이미 저장됐어요"
-          }
-        }
-      }
-    },
     "Choose Classic or Magazine here. The actual Nook window changes immediately, and you can keep using it during this tour.": {
       "extractionState": "manual",
       "localizations": {
@@ -162,17 +129,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴를 편한 위치로 옮기고 카드 간격도 바꿔 보세요. 스크롤하거나 글을 열어 직접 비교할 수 있어요."
-          }
-        }
-      }
-    },
-    "Every choice is saved automatically, even when you close this panel or restart Nook. Restore previous appearance brings back the look from when you opened this panel.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "선택할 때마다 바로 저장돼요. 패널을 닫거나 앱을 다시 열어도 유지돼요. ‘변경 전으로’를 누르면 이 패널을 열었을 때의 모양으로 돌아가요."
           }
         }
       }
@@ -349,28 +305,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "촘촘하게"
-          }
-        }
-      }
-    },
-    "Changes saved automatically": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "변경사항 자동 저장됨"
-          }
-        }
-      }
-    },
-    "Your choices stay when you close this panel or reopen Nook.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "패널을 닫거나 Nook를 다시 열어도 이 모습이 유지돼요."
           }
         }
       }

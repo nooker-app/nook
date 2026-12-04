@@ -78,7 +78,6 @@ private struct AppearanceCoachCard: View {
         case .layout: "Find your reading space"
         case .appearance: "Try a different light"
         case .arrangement: "Put things within reach"
-        case .finish: "Already saved, just for you"
         }
     }
 
@@ -87,7 +86,6 @@ private struct AppearanceCoachCard: View {
         case .layout: "Choose Classic or Magazine here. The actual Nook window changes immediately, and you can keep using it during this tour."
         case .appearance: "Try Light or Dark and look at the window beside this panel. Auto follows your Mac's appearance."
         case .arrangement: "Move the navigation to any edge, then try closer card spacing. You can scroll and open a story to see how it feels."
-        case .finish: "Every choice is saved automatically, even when you close this panel or restart Nook. Restore previous appearance brings back the look from when you opened this panel."
         }
     }
 
@@ -124,7 +122,7 @@ private struct AppearanceCoachCard: View {
                 Button {
                     tour.advance(layout: coordinator.layout)
                 } label: {
-                    Text(step == .finish ? "Finish tour" : "Next tip")
+                    Text(index == steps.count - 1 ? "Finish tour" : "Next tip")
                 }
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("appearance-tour-next")

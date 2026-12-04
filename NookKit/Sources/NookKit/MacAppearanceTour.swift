@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 public final class MacAppearanceTour {
     public enum Step: String, Hashable, Sendable {
-        case layout, appearance, arrangement, finish
+        case layout, appearance, arrangement
     }
 
     public static let handledKey = "macAppearanceTourHandled"
@@ -22,8 +22,8 @@ public final class MacAppearanceTour {
 
     public func steps(for layout: MacLayoutMode) -> [Step] {
         layout == .magazine
-            ? [.layout, .appearance, .arrangement, .finish]
-            : [.layout, .appearance, .finish]
+            ? [.layout, .appearance, .arrangement]
+            : [.layout, .appearance]
     }
 
     public func start() { step = .layout }

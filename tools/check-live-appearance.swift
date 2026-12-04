@@ -23,11 +23,10 @@ struct CheckLiveAppearance {
 
         func expectSaved() {
             precondition(MacAppearancePreference(defaults: defaults).values == appearance.values,
-                         "Each choice must persist without Done or a close event")
+                         "Each choice must persist without a confirmation or close event")
         }
 
-        appearance.begin()
-        precondition(!appearance.canRestore)
+        defaults.set("a newly written draft", forKey: "unrelatedState")
         appearance.values.layout = .magazine
         expectSaved()
         appearance.values.window = .dark
@@ -36,36 +35,17 @@ struct CheckLiveAppearance {
         expectSaved()
         appearance.values.density = .compact
         expectSaved()
-        precondition(appearance.canRestore)
-        appearance.begin() // Replaying guidance must not replace the restore point.
-        defaults.set("a newly written draft", forKey: "unrelatedState")
-        appearance.restore()
-        precondition(appearance.values.layout == .classic)
-        precondition(appearance.values.navigation == .top)
-        precondition(appearance.values.window == .system)
-        precondition(appearance.values.density == .comfortable)
         precondition(defaults.string(forKey: "unrelatedState") == "a newly written draft")
-        precondition(!appearance.canRestore)
-        expectSaved()
 
+        appearance.values.layout = .classic
+        expectSaved()
         appearance.values.layout = .magazine
         appearance.values.window = .light
         appearance.values.navigation = .bottom
         appearance.values.density = .compact
         expectSaved()
-        appearance.end() // Closing the panel must never roll back saved choices.
         let reopened = MacAppearancePreference(defaults: defaults)
         precondition(reopened.values == appearance.values)
-        precondition(!appearance.canRestore)
-        appearance.restore()
-        precondition(appearance.values == reopened.values, "A closed editor has no restore point")
-        appearance.begin()
-        appearance.values.window = .dark
-        expectSaved()
-        appearance.restore()
-        precondition(appearance.values == reopened.values, "Reopening captures the latest saved look")
-        expectSaved()
-        appearance.end()
 
         defaults.set("unknown", forKey: MacAppearancePreference.navigationKey)
         defaults.set("unknown", forKey: MacAppearancePreference.windowKey)
@@ -83,15 +63,17 @@ struct CheckLiveAppearance {
         precondition(firstVisit.step == .layout)
         firstVisit.advance(layout: .classic)
         precondition(firstVisit.step == .appearance)
-        firstVisit.advance(layout: .classic)
-        precondition(firstVisit.step == .finish, "Skip unavailable Magazine controls")
+        firstVisit.advance(layout: .magazine)
+        precondition(firstVisit.step == .arrangement)
         firstVisit.back(layout: .magazine)
+        precondition(firstVisit.step == .appearance)
+        firstVisit.advance(layout: .magazine)
         precondition(firstVisit.step == .arrangement)
         firstVisit.reconcile(layout: .classic)
         precondition(firstVisit.step == .appearance, "Changing layout must not strand the guide")
 
         appearance.values.window = .dark
-        firstVisit.finish() // Skipping guidance leaves the automatically saved look intact.
+        firstVisit.advance(layout: .classic) // Classic ends after its appearance tip.
         precondition(appearance.values.window == .dark)
         expectSaved()
         precondition(firstVisit.step == nil && defaults.bool(forKey: MacAppearanceTour.handledKey))
@@ -99,7 +81,7 @@ struct CheckLiveAppearance {
         precondition(nextVisit.step == nil, "Skipped/completed tours must not return on launch")
         nextVisit.start()
         precondition(nextVisit.step == .layout, "The guide can always be replayed")
-        for expected: MacAppearanceTour.Step in [.appearance, .arrangement, .finish] {
+        for expected: MacAppearanceTour.Step in [.appearance, .arrangement] {
             nextVisit.advance(layout: .magazine)
             precondition(nextVisit.step == expected)
         }
@@ -107,6 +89,10 @@ struct CheckLiveAppearance {
         precondition(nextVisit.step == nil)
         precondition(appearance.values.window == .dark)
         expectSaved()
-        print("PASS: immediate persistence, close/reopen, explicit saved restoration, unrelated state, and tour independence")
+        nextVisit.start()
+        nextVisit.finish() // Skip leaves the saved look intact as well.
+        precondition(nextVisit.step == nil)
+        expectSaved()
+        print("PASS: immediate persistence, reopening, unrelated state, and two/three-step tour independence")
     }
 }
