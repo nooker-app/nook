@@ -1,7 +1,5 @@
 # Xcode
-DerivedData/
-DerivedData-perf/
-DerivedData-trace/
+DerivedData*/
 build/
 *.xcworkspace
 *.xcuserstate

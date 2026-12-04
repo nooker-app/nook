@@ -74,6 +74,67 @@ struct MagazineView: View {
         }
     }
 
+    private var navigationPosition: MagazineNavigationPosition {
+        LayoutSelectionCoordinator.shared.appearance.values.navigation
+    }
+
+    private var compactCards: Bool {
+        LayoutSelectionCoordinator.shared.appearance.values.density == .compact
+    }
+
+    private func magazineNavigation(vertical: Bool) -> some View {
+        let layout = vertical
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 3))
+        return layout {
+        ForEach(MagazineTab.allCases, id: \.self) { item in
+            Button {
+                guard draftSession?.flush() != false else { return }
+                if opened != nil { closeArticle() }
+                pendingRecommendation = nil
+                if item == .library { libraryScope = nil }
+                if (item == .magazine || item == .map) && (tab == .library || libraryScope != nil) {
+                    libraryScope = nil
+                    store.selectSmartSource(.all)
+                    store.searchText = ""
+                }
+                if item == .map { store.searchText = "" }
+                tab = item
+            } label: {
+                Label(LocalizedStringKey(item.rawValue), systemImage: item.icon)
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 13, weight: tab == item ? .semibold : .medium))
+                    .foregroundStyle(tab == item ? NookTheme.accent : .secondary)
+                    .padding(.horizontal, 15).frame(height: 30)
+                    .frame(maxWidth: vertical ? .infinity : nil, alignment: .leading)
+                    .background {
+                        if tab == item {
+                            Capsule().fill(NookTheme.accent.opacity(0.16))
+                                .matchedGeometryEffect(id: "navigation", in: navigationSelection)
+                        }
+                    }
+            }
+            .buttonStyle(MagazinePlainButtonStyle(capsule: true))
+            .help(Text(LocalizedStringKey(item.rawValue)))
+            .accessibilityLabel(Text(verbatim: String(localized: String.LocalizationValue(item.rawValue))))
+            .accessibilityIdentifier("magazine-navigation-\(item.rawValue)")
+        }
+        }
+        .padding(3)
+        .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.05), value: tab)
+    }
+
+    private var navigationRail: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("Nook").font(.system(size: 25, weight: .semibold, design: .serif))
+                .padding(.horizontal, 18).padding(.top, 20)
+            magazineNavigation(vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(8).frame(width: 156)
+        .background(.ultraThinMaterial)
+    }
+
     private var presentedWorkspace: some View {
         ZStack {
             workspace
@@ -107,10 +168,25 @@ struct MagazineView: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        // Fixed inset identities keep the actual canvas and reader alive when
+        // navigation moves. Only the controls change position.
+        .safeAreaInset(edge: .leading, spacing: 0) {
+            if navigationPosition == .left && !store.isBrowserPresented { navigationRail }
+        }
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if navigationPosition == .right && !store.isBrowserPresented { navigationRail }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if navigationPosition == .bottom && !store.isBrowserPresented {
+                magazineNavigation(vertical: false)
+                    .padding(5)
+                    .glassEffect(.regular.tint(NookTheme.accent.opacity(0.04)), in: Capsule())
+                    .padding(10).frame(maxWidth: .infinity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: navigationPosition)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.32, bounce: 0.04), value: store.isBrowserPresented)
         .background(NookTheme.canvas)
-        .containerBackground(NookTheme.canvas, for: .window)
-        .toolbarBackground(NookTheme.canvas, for: .windowToolbar)
         .toolbarBackgroundVisibility(isRecommendationMap ? .visible : .automatic, for: .windowToolbar)
         .articleImageOverlay(imagePresenter)
         .toolbar {
@@ -124,41 +200,8 @@ struct MagazineView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
             } else {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 3) {
-                    ForEach(MagazineTab.allCases, id: \.self) { item in
-                        Button {
-                            guard draftSession?.flush() != false else { return }
-                            if opened != nil { closeArticle() }
-                            pendingRecommendation = nil
-                            if item == .library { libraryScope = nil }
-                            if (item == .magazine || item == .map) && (tab == .library || libraryScope != nil) {
-                                libraryScope = nil
-                                store.selectSmartSource(.all)
-                                store.searchText = ""
-                            }
-                            if item == .map { store.searchText = "" }
-                            tab = item
-                        } label: {
-                            Label(LocalizedStringKey(item.rawValue), systemImage: item.icon)
-                                .labelStyle(.titleAndIcon)
-                                .font(.system(size: 13, weight: tab == item ? .semibold : .medium))
-                                .foregroundStyle(tab == item ? NookTheme.accent : .secondary)
-                                .padding(.horizontal, 15).frame(height: 30)
-                                .background {
-                                    if tab == item {
-                                        Capsule().fill(NookTheme.accent.opacity(0.16))
-                                            .matchedGeometryEffect(id: "navigation", in: navigationSelection)
-                                    }
-                                }
-                        }
-                        .buttonStyle(MagazinePlainButtonStyle(capsule: true))
-                        .help(Text(LocalizedStringKey(item.rawValue)))
-                        .accessibilityLabel(Text(LocalizedStringKey(item.rawValue)))
-                    }
-                }
-                .padding(3)
-                .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.05), value: tab)
+            if navigationPosition == .top {
+                ToolbarItem(placement: .principal) { magazineNavigation(vertical: false) }
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Refresh All", systemImage: "arrow.clockwise") { store.refreshAll() }
@@ -226,6 +269,9 @@ struct MagazineView: View {
         .onDisappear {
             LayoutSelectionCoordinator.shared.prepareToLeave = nil
             titleTranslator.setScrolling(false)
+        }
+        .onChange(of: opened, initial: true) { _, articleID in
+            LayoutSelectionCoordinator.shared.visibleReaderID = articleID
         }
         .onChange(of: titleTranslationConfiguration) { _, _ in configureTitleTranslator() }
         .onChange(of: LayoutSelectionCoordinator.shared.collectionRequest, initial: true) { _, source in
@@ -488,9 +534,11 @@ struct MagazineView: View {
                                     .buttonStyle(MagazineGlassButtonStyle())
                             }
                         }
-                        let columns = min(3, max(1, Int((geometry.size.width - 96) / 300)))
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 22, alignment: .top), count: columns),
-                                  alignment: .leading, spacing: 22) {
+                        let gap: CGFloat = compactCards ? 14 : 22
+                        let inset: CGFloat = compactCards ? 56 : 96
+                        let columns = min(compactCards ? 4 : 3, max(1, Int((geometry.size.width - inset) / (compactCards ? 250 : 300))))
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: columns),
+                                  alignment: .leading, spacing: gap) {
                             let featuredID = leadRow?.id
                             ForEach(rows.filter { $0.id != featuredID }) { row in
                                 MagazineCardBoundary { card(row, lead: false) }
@@ -501,7 +549,7 @@ struct MagazineView: View {
                 #if DEBUG
                 .background { PerfDisplayLinkProbe().frame(width: 0, height: 0).accessibilityHidden(true) }
                 #endif
-                .padding(.horizontal, 48).padding(.top, 34).padding(.bottom, 140)
+                .padding(.horizontal, compactCards ? 28 : 48).padding(.top, 34).padding(.bottom, 140)
                 .frame(maxWidth: 1280)
                 .frame(maxWidth: .infinity)
             }
@@ -526,6 +574,7 @@ struct MagazineView: View {
             }
             .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.36, bounce: 0.12), value: collectionBarVisible)
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: compactCards)
     }
 
     private var emptyCollection: some View {
@@ -766,7 +815,7 @@ struct MagazineView: View {
                     matched: opened != row.id, personalized: recommendation?.personalized == true,
                     showsDismissal: isRecommendationList && !lead,
                     recentlyOpened: store.smartSelection == .recent ? store.recentlyRead.opened[article.id] : nil,
-                    notInterested: recommendations.isNotInterested(article.id))
+                    notInterested: recommendations.isNotInterested(article.id), compact: compactCards)
                     .equatable()
             }
             .buttonStyle(MagazineCardStyle())
@@ -1181,12 +1230,13 @@ private struct MagazineCardSurface: View, Equatable {
     let showsDismissal: Bool
     let recentlyOpened: Date?
     let notInterested: Bool
+    let compact: Bool
 
     var body: some View {
         #if DEBUG
         let _ = MainThreadLog.add("magazine.card.surface", ms: 0)
         #endif
-        VStack(alignment: .leading, spacing: lead ? 20 : 18) {
+        VStack(alignment: .leading, spacing: compact ? 12 : (lead ? 20 : 18)) {
             if lead {
                 Label(personalized ? "Picked for you" : "Fresh from your subscriptions",
                       systemImage: personalized ? "bookmark" : "sun.max")
@@ -1226,9 +1276,9 @@ private struct MagazineCardSurface: View, Equatable {
             }.font(.system(size: 11)).foregroundStyle(.secondary)
                 .allowsHitTesting(false)
         }
-        .padding(lead ? 32 : 24)
+        .padding(compact ? 18 : (lead ? 32 : 24))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(minHeight: lead ? 300 : 310, maxHeight: .infinity, alignment: .topLeading)
+        .frame(minHeight: compact ? 260 : (lead ? 300 : 310), maxHeight: .infinity, alignment: .topLeading)
         .background {
             RoundedRectangle(cornerRadius: 18)
                 .fill(NookTheme.card)

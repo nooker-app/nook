@@ -114,6 +114,7 @@ struct ContentView: View {
         // OPML import progress: feeds and folders land at once (Phase 1); this
         // thin banner tracks the content fetch and reserves zero height when idle.
         .safeAreaInset(edge: .top, spacing: 0) { ImportProgressBanner(store: store) }
+        .background(ClassicAppearanceReaderObserver())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 // Add Feed, New Folder, and OPML import/export live in the
@@ -254,7 +255,7 @@ struct ContentView: View {
             // ~2-3s cold-start delay.
             WebViewWarmer.warmUp()
             // Sync on launch so the reader opens on fresh articles.
-            if autoRefreshEnabled { store.refreshOnActivation(honorThrottle: false) }
+            if autoRefreshEnabled { store.refreshOnActivation(honorThrottle: true) }
             maybePresentTranslateTitlesPromo()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -4393,6 +4394,7 @@ private struct AppResetSheet: View {
 
 struct GeneralSettingsSections: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(MacLayoutPreference.layoutKey) private var layoutRaw = MacLayoutMode.classic.rawValue
     @AppStorage(AppLanguage.storageKey) private var appLanguage = AppLanguage.system
     @AppStorage("showUnreadBadge") private var showUnreadBadge = true
@@ -4401,7 +4403,11 @@ struct GeneralSettingsSections: View {
     var body: some View {
         Section("Layout") {
             LabeledContent("Current layout", value: layoutRaw == MacLayoutMode.magazine.rawValue ? "Magazine (Beta)" : "Classic")
-            Button("Compare and change…") { openWindow(id: "layout-picker") }
+            Button("Customize appearance") {
+                LayoutSelectionCoordinator.shared.beginAppearanceEditing()
+                openWindow(id: "main")
+                dismissWindow(id: "settings")
+            }
         }
         Section("Language") {
             Picker("Language", selection: $appLanguage) {

@@ -3,11 +3,33 @@ import NookKit
 import Observation
 import SwiftUI
 
+/// Observe the app's inherited system appearance separately from the window's
+/// preference. SwiftUI can retain the last scheme when a preference becomes nil.
+@MainActor @Observable
+final class SystemWindowAppearance {
+    static let shared = SystemWindowAppearance()
+    private(set) var colorScheme: ColorScheme
+    @ObservationIgnored private var observation: NSKeyValueObservation?
+
+    private init() {
+        colorScheme = Self.currentScheme
+        observation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.colorScheme = Self.currentScheme }
+        }
+    }
+
+    private static var currentScheme: ColorScheme {
+        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+    }
+}
+
 @MainActor @Observable
 final class LayoutSelectionCoordinator {
     static let shared = LayoutSelectionCoordinator()
     private let preference: MacLayoutPreference
-    var layout: MacLayoutMode
+    let appearance: MacAppearancePreference
+    var layout: MacLayoutMode { appearance.values.layout }
+    var showsAppearancePanel = false
     var showsIntroduction: Bool
     let isExistingInstallation: Bool
     var applicationIssue: String?
@@ -22,15 +44,21 @@ final class LayoutSelectionCoordinator {
     @ObservationIgnored weak var readerWindow: NSWindow?
     @ObservationIgnored var prepareToLeave: (() -> Bool)?
     @ObservationIgnored var pendingURLs: [URL] = []
+    @ObservationIgnored var visibleReaderID: Article.ID?
+    @ObservationIgnored private var appearanceReaderTransfer: Article.ID?
 
     init(defaults: UserDefaults = .standard) {
         preference = MacLayoutPreference(defaults: defaults)
-        layout = preference.layout
+        appearance = MacAppearancePreference(defaults: defaults)
         showsIntroduction = preference.needsIntroduction
         isExistingInstallation = preference.isExistingInstallation
+        if showsIntroduction {
+            appearance.begin()
+            showsAppearancePanel = true
+        }
     }
 
-    func apply(_ choice: MacLayoutMode) -> Bool {
+    private func canChangeLayout() -> Bool {
         guard readerWindow?.attachedSheet == nil else {
             applicationIssue = String(localized: "Close the open dialog before changing layouts.")
             return false
@@ -39,12 +67,52 @@ final class LayoutSelectionCoordinator {
             applicationIssue = String(localized: "Finish saving your writing before changing layouts.")
             return false
         }
-        preference.apply(choice)
-        layout = choice
+        applicationIssue = nil
+        return true
+    }
+
+    func beginAppearanceEditing() {
+        appearance.begin()
+        showsAppearancePanel = true
+        applicationIssue = nil
+    }
+
+    func previewLayout(_ choice: MacLayoutMode) {
+        guard choice != layout, canChangeLayout() else { return }
+        transferReader()
+        appearance.values.layout = choice
+    }
+
+    private func transferReader() {
+        appearanceReaderTransfer = visibleReaderID
+    }
+
+    func restoreReaderAfterLayoutChange() {
+        // A layout switch continues the current reading visit. In particular,
+        // do not let the disappearing surface consume the new reader request.
+        guard let articleID = appearanceReaderTransfer else { return }
+        appearanceReaderTransfer = nil
+        readerRequest = .init(articleID: articleID, recommendation: false)
+    }
+
+    func applyAppearance() {
+        appearance.commit()
+        preference.apply(layout)
         showsIntroduction = false
+        showsAppearancePanel = false
         applicationIssue = nil
         deliverPendingURLs()
-        return true
+    }
+
+    func cancelAppearance() {
+        if appearance.originalLayout != layout {
+            guard canChangeLayout() else { return }
+            transferReader()
+        }
+        appearance.cancel()
+        showsAppearancePanel = false
+        applicationIssue = nil
+        if showsIntroduction { later() }
     }
 
     func later() {
@@ -55,7 +123,10 @@ final class LayoutSelectionCoordinator {
 
     func canClose() -> Bool {
         guard prepareToLeave?() != false else { return false }
-        if showsIntroduction && isExistingInstallation { later() }
+        if appearance.isEditing {
+            cancelAppearance()
+            return !appearance.isEditing
+        }
         return true
     }
 
@@ -113,153 +184,214 @@ func handleLayoutURL(_ url: URL) {
 
 struct LayoutRootView: View {
     @State private var selection = LayoutSelectionCoordinator.shared
-
-    var body: some View {
-        Group {
-            if selection.showsIntroduction {
-                LayoutChooserView(isIntroduction: true)
-            } else if selection.layout == .classic {
-                ContentView()
-            } else {
-                MagazineView()
-            }
-        }
-        .frame(minWidth: 920, minHeight: 640)
-    }
-}
-
-struct LayoutChooserView: View {
-    let isIntroduction: Bool
-    @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var coordinator = LayoutSelectionCoordinator.shared
-    @State private var preview = LayoutSelectionCoordinator.shared.layout
-    @State private var replay = [MacLayoutMode.classic: 0, .magazine: 0]
+    @Environment(\.colorScheme) private var colorScheme
 
-    private var isBeta: Bool { preview == .magazine }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("NOOK")
-                        .font(.caption.weight(.semibold)).tracking(5)
-                        .foregroundStyle(.secondary)
-                    MagazineHeadline(String(localized: isIntroduction && !coordinator.isExistingInstallation
-                         ? "How will you use Nook?" : "Make room for a new perspective."), size: 30)
-                    Text("Two ways to read and write. One library.")
-                        .font(.title3).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: isBeta ? "rectangle.grid.1x2" : "rectangle.split.3x1")
-                    .font(.largeTitle).foregroundStyle(.secondary)
-                    .padding(18)
-                    .modifier(LayoutGlass(enabled: isBeta))
-                    .accessibilityHidden(true)
-            }
-
-            HStack(alignment: .top, spacing: 22) {
-                choice(.classic)
-                choice(.magazine)
-            }
-            if let issue = coordinator.applicationIssue {
-                Label(issue, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red).font(.callout)
-            }
-            HStack {
-                Text("You can change this anytime in Settings.")
-                    .font(.callout).foregroundStyle(.secondary)
-                Spacer()
-                if !isIntroduction || coordinator.isExistingInstallation {
-                    Button(isIntroduction ? "Later" : "Cancel") {
-                        if isIntroduction { coordinator.later() }
-                        else { dismissWindow(id: "layout-picker") }
-                    }
-                    .keyboardShortcut(.cancelAction)
-                }
-                Button("Use this layout") {
-                    if coordinator.apply(preview), !isIntroduction {
-                        dismissWindow(id: "layout-picker")
-                    }
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(18)
-            .modifier(LayoutGlass(enabled: isBeta))
-        }
-        .padding(32)
-        .frame(maxWidth: 1120)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            if isBeta {
-                LinearGradient(colors: [NookTheme.card,
-                                        NookTheme.accent.opacity(0.06), NookTheme.canvas],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            } else { Color(nsColor: .windowBackgroundColor) }
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: preview)
-        .onAppear { coordinator.applicationIssue = nil }
+    private var windowBackground: Color {
+        // The window host caches dynamic colors. Resolve a concrete color on
+        // scheme/layout changes, including when leaving Magazine for Classic.
+        var environment = EnvironmentValues()
+        environment.colorScheme = colorScheme
+        let color = selection.layout == .magazine ? NookTheme.canvas : Color(nsColor: .windowBackgroundColor)
+        return Color(color.resolve(in: environment))
     }
 
-    private func choice(_ mode: MacLayoutMode) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                preview = mode
-                replay[mode, default: 0] += 1
-            } label: {
-                VStack(alignment: .leading, spacing: 16) {
-                    LayoutSkeleton(layout: mode, replay: replay[mode, default: 0])
-                        .frame(height: 190)
-                        .allowsHitTesting(false)
-                    HStack {
-                        Text(mode == .classic ? "Classic" : "Magazine")
-                            .font(.system(size: 21, weight: .semibold, design: mode == .classic ? .default : .serif))
-                        if mode == .magazine {
-                            Text("BETA").font(.system(size: 9, weight: .bold)).tracking(1)
-                                .padding(.horizontal, 7).padding(.vertical, 4)
-                                .background(.primary.opacity(0.06), in: Capsule())
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: preview == mode ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(preview == mode ? NookTheme.accent : .secondary)
-                    }
-                    Text(mode == .classic
-                         ? "Your familiar three-column reader, with a dedicated writing window."
-                         : "An editorial canvas. Stories expand into reading, and ideas become drafts in Studio.")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 44, alignment: .topLeading)
+    var body: some View {
+        HStack(spacing: 0) {
+            Group {
+                if selection.layout == .classic {
+                ContentView()
+                } else {
+                MagazineView()
                 }
-                .padding(18)
-                .background(NookTheme.card, in: RoundedRectangle(cornerRadius: mode == .classic ? 10 : 22))
-                .overlay {
-                    RoundedRectangle(cornerRadius: mode == .classic ? 10 : 22)
-                        .strokeBorder(preview == mode ? NookTheme.accent : Color.primary.opacity(0.12),
-                                      lineWidth: preview == mode ? 1.5 : 1)
-                }
-                .shadow(color: .black.opacity(preview == mode ? 0.08 : 0.02), radius: 18, y: 8)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .pointerStyle(.link)
-            .accessibilityLabel(mode == .classic ? "Classic layout" : "Magazine Beta layout")
-            .accessibilityValue(preview == mode ? "Selected" : "Not selected")
-            Button("Replay preview", systemImage: "arrow.clockwise") { replay[mode, default: 0] += 1 }
-                .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-                .pointerStyle(.link)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if selection.showsAppearancePanel {
+                LiveAppearancePanel()
+                    .frame(width: 300)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: selection.showsAppearancePanel ? 1220 : 920, minHeight: 640)
+        .containerBackground(windowBackground, for: .window)
+        .toolbarBackground(windowBackground, for: .windowToolbar)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection.showsAppearancePanel)
+        .task(id: selection.layout) {
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            selection.restoreReaderAfterLayoutChange()
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Customize appearance", systemImage: "slider.horizontal.3") {
+                    if selection.showsAppearancePanel { selection.showsAppearancePanel = false }
+                    else { selection.beginAppearanceEditing() }
+                }
+                .help("Customize appearance")
+                .pointerStyle(.link)
+                .accessibilityIdentifier("live-appearance-toggle")
+            }
+        }
     }
 }
 
-private struct LayoutGlass: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.glassEffect(.regular.tint(NookTheme.accent.opacity(0.05)), in: RoundedRectangle(cornerRadius: 22)) }
-        else { content.background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8)) }
+/// Controls the window beside it; there is no second library or preview scene.
+private struct LiveAppearancePanel: View {
+    @State private var coordinator = LayoutSelectionCoordinator.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var appearance: MacAppearancePreference { coordinator.appearance }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label("Appearance", systemImage: "slider.horizontal.3")
+                    .font(.headline)
+                Spacer()
+                Button("Hide appearance controls", systemImage: "sidebar.right") {
+                    coordinator.showsAppearancePanel = false
+                }
+                .labelStyle(.iconOnly).buttonStyle(.plain).pointerStyle(.link)
+            }.padding(20)
+            Divider().opacity(0.5)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Make Nook yours.")
+                            .font(.system(size: 25, weight: .semibold, design: .serif))
+                        Text("See changes here as you read. Keep what feels right.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionTitle("Layout")
+                        HStack(spacing: 10) {
+                            layoutChoice(.classic)
+                            layoutChoice(.magazine)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionTitle("Appearance")
+                        HStack(spacing: 8) {
+                            appearanceChoice(.system, "Auto", "circle.lefthalf.filled")
+                            appearanceChoice(.light, "Light", "sun.max")
+                            appearanceChoice(.dark, "Dark", "moon")
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionTitle("Navigation position")
+                        LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 8) {
+                            navigationChoice(.top, "Above", "rectangle.topthird.inset.filled")
+                            navigationChoice(.left, "Left", "sidebar.left")
+                            navigationChoice(.right, "Right", "sidebar.right")
+                            navigationChoice(.bottom, "Below", "rectangle.bottomthird.inset.filled")
+                        }
+                        if coordinator.layout == .classic {
+                            Text("Magazine navigation options are kept for your next switch.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(coordinator.layout == .classic)
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionTitle("Magazine spacing")
+                        HStack(spacing: 8) {
+                            densityChoice(.comfortable, "Roomy", "rectangle.grid.1x2")
+                            densityChoice(.compact, "Compact", "rectangle.grid.2x2")
+                        }
+                    }
+                    .disabled(coordinator.layout == .classic)
+                    if let issue = coordinator.applicationIssue {
+                        Label(issue, systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(.red)
+                    }
+                }.padding(20)
+            }
+            Divider().opacity(0.5)
+            VStack(spacing: 12) {
+                HStack {
+                    Button("Cancel") { coordinator.cancelAppearance() }
+                        .buttonStyle(.glass)
+                    Spacer()
+                    Button("Apply appearance") { coordinator.applyAppearance() }
+                        .buttonStyle(.glassProminent)
+                }.controlSize(.large)
+                Text("Only appearance changes are undone when you cancel.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.padding(20)
+        }
+        .background(.regularMaterial)
+        .overlay(alignment: .leading) { Divider().opacity(0.5) }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: appearance.values)
+        .accessibilityIdentifier("live-appearance-panel")
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+    }
+
+    private func layoutChoice(_ mode: MacLayoutMode) -> some View {
+        Button {
+            coordinator.previewLayout(mode)
+        } label: {
+            VStack(spacing: 9) {
+                LayoutSkeleton(layout: mode, replay: 0)
+                    .frame(width: 260, height: 170)
+                    .scaleEffect(0.43)
+                    .frame(width: 112, height: 74)
+                    .clipped().allowsHitTesting(false).accessibilityHidden(true)
+                HStack(spacing: 4) {
+                    Text(mode == .classic ? "Classic" : "Magazine")
+                    if coordinator.layout == mode { Image(systemName: "checkmark") }
+                }.font(.system(size: 12, weight: .medium))
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(coordinator.layout == mode ? NookTheme.accent.opacity(0.10) : .primary.opacity(0.035),
+                        in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(coordinator.layout == mode ? NookTheme.accent.opacity(0.65) : .clear)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain).pointerStyle(.link)
+        .accessibilityLabel(mode == .classic ? "Classic layout" : "Magazine Beta layout")
+        .accessibilityAddTraits(coordinator.layout == mode ? .isSelected : [])
+    }
+
+    private func appearanceChoice(_ value: MacWindowAppearance, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        choice(title, icon: icon, selected: appearance.values.window == value) {
+            appearance.values.window = value
+        }
+    }
+
+    private func navigationChoice(_ value: MagazineNavigationPosition, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        choice(title, icon: icon, selected: appearance.values.navigation == value) {
+            appearance.values.navigation = value
+        }
+    }
+
+    private func densityChoice(_ value: MagazineDensity, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        choice(title, icon: icon, selected: appearance.values.density == value) {
+            appearance.values.density = value
+        }
+    }
+
+    private func choice(_ title: LocalizedStringKey, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 20, weight: .light)).frame(height: 24)
+                Text(title).font(.system(size: 12, weight: .medium))
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 12)
+            .background(selected ? NookTheme.accent.opacity(0.10) : .primary.opacity(0.035),
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? NookTheme.accent.opacity(0.65) : .clear)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain).pointerStyle(.link)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -405,6 +537,19 @@ final class LayoutWindowCloseGate: NSObject, NSWindowDelegate {
 struct LayoutSelectionMenu: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button("Choose a layout…") { openWindow(id: "layout-picker") }
+        Button("Customize appearance") {
+            LayoutSelectionCoordinator.shared.beginAppearanceEditing()
+            openWindow(id: "main")
+        }
+    }
+}
+
+/// Observe Classic's selection at a leaf, not at the expensive split-view root.
+struct ClassicAppearanceReaderObserver: View {
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .onChange(of: ReaderStore.shared.selectedArticleID, initial: true) { _, id in
+                LayoutSelectionCoordinator.shared.visibleReaderID = id
+            }
     }
 }

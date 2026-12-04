@@ -1,15 +1,10 @@
 import Foundation
 
-public enum MacLayoutMode: String, CaseIterable, Identifiable, Sendable {
-    case classic, magazine
-    public var id: Self { self }
-}
-
 /// Previewing a layout never writes this preference. Only Apply or Later does.
 /// Capture before bootstrap creates the installation's device identity.
 @MainActor
 public struct MacLayoutPreference {
-    public static let layoutKey = "macLayoutMode"
+    public static let layoutKey = MacAppearancePreference.layoutKey
     public static let introductionKey = "macLayoutIntroductionHandled"
     private let defaults: UserDefaults
     public let isExistingInstallation: Bool

@@ -45,17 +45,6 @@ struct NookApp: App {
             }
         }
 
-        Window("Layout selection", id: "layout-picker") {
-            LayoutChooserView(isIntroduction: false)
-                .tint(NookTheme.accent)
-                .accentColor(NookTheme.accent)
-                .environment(\.locale, AppLanguage.formattingLocale)
-                .frame(minWidth: 920, minHeight: 640)
-        }
-        .defaultSize(width: 1000, height: 700)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-
         // Settings uses its own preferences-window toolbar layout, which can
         // override custom chrome after activation. Use the same Window host as
         // the reader, and provide the standard Settings command explicitly.
@@ -89,8 +78,17 @@ private struct MainWindowContent: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(PlusCredential.configuredKey) private var signedInToPlus = false
 
+    private var preferredAppearance: ColorScheme {
+        switch LayoutSelectionCoordinator.shared.appearance.values.window {
+        case .system: SystemWindowAppearance.shared.colorScheme
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
     var body: some View {
         LayoutRootView()
+            .preferredColorScheme(preferredAppearance)
             // Give the app-lifetime activity controller the exact reader window.
             // App activation alone is insufficient: Settings can be frontmost,
             // the reader can be closed/minimized, or the Mac can be unattended.
