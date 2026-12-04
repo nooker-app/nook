@@ -1,6 +1,7 @@
 // Compile with the shipping MacAppearancePreference.swift, without app services.
 // xcrun swiftc -parse-as-library -swift-version 6 \
 //   NookKit/Sources/NookKit/MacAppearancePreference.swift \
+//   NookKit/Sources/NookKit/MacAppearanceTour.swift \
 //   tools/check-live-appearance.swift -o /tmp/check-live-appearance
 // /tmp/check-live-appearance
 import Foundation
@@ -54,6 +55,39 @@ struct CheckLiveAppearance {
         precondition(fallback.values.window == .system)
         precondition(fallback.values.density == .comfortable)
         precondition(fallback.values.layout == .magazine)
-        print("PASS: live edits, rollback, reentry, persistence, unrelated state, and defaults")
+        let existing = MacAppearanceTour(automaticIntroduction: false, defaults: defaults)
+        precondition(existing.step == nil, "Updates must not force existing users into a tour")
+        let firstVisit = MacAppearanceTour(automaticIntroduction: true, defaults: defaults)
+        precondition(firstVisit.step == .layout)
+        firstVisit.back(layout: .classic)
+        precondition(firstVisit.step == .layout)
+        firstVisit.advance(layout: .classic)
+        precondition(firstVisit.step == .appearance)
+        firstVisit.advance(layout: .classic)
+        precondition(firstVisit.step == .finish, "Skip unavailable Magazine controls")
+        firstVisit.back(layout: .magazine)
+        precondition(firstVisit.step == .arrangement)
+        firstVisit.reconcile(layout: .classic)
+        precondition(firstVisit.step == .appearance, "Changing layout must not strand the guide")
+
+        appearance.begin()
+        appearance.values.window = .dark
+        firstVisit.finish() // Skip; the live appearance edit remains pending.
+        precondition(appearance.isEditing && appearance.values.window == .dark)
+        precondition(defaults.string(forKey: MacAppearancePreference.windowKey) == "unknown")
+        precondition(firstVisit.step == nil && defaults.bool(forKey: MacAppearanceTour.handledKey))
+        let nextVisit = MacAppearanceTour(automaticIntroduction: true, defaults: defaults)
+        precondition(nextVisit.step == nil, "Skipped/completed tours must not return on launch")
+        nextVisit.start()
+        precondition(nextVisit.step == .layout, "The guide can always be replayed")
+        for expected: MacAppearanceTour.Step in [.appearance, .arrangement, .finish] {
+            nextVisit.advance(layout: .magazine)
+            precondition(nextVisit.step == expected)
+        }
+        nextVisit.advance(layout: .magazine)
+        precondition(nextVisit.step == nil)
+        precondition(appearance.isEditing, "Finishing guidance never applies appearance")
+        appearance.cancel()
+        print("PASS: appearance transactions; first-visit, replay, adaptive steps, and independent tour dismissal")
     }
 }

@@ -28,6 +28,7 @@ final class LayoutSelectionCoordinator {
     static let shared = LayoutSelectionCoordinator()
     private let preference: MacLayoutPreference
     let appearance: MacAppearancePreference
+    let appearanceTour: MacAppearanceTour
     var layout: MacLayoutMode { appearance.values.layout }
     var showsAppearancePanel = false
     var showsIntroduction: Bool
@@ -50,6 +51,7 @@ final class LayoutSelectionCoordinator {
     init(defaults: UserDefaults = .standard) {
         preference = MacLayoutPreference(defaults: defaults)
         appearance = MacAppearancePreference(defaults: defaults)
+        appearanceTour = MacAppearanceTour(automaticIntroduction: preference.needsIntroduction, defaults: defaults)
         showsIntroduction = preference.needsIntroduction
         isExistingInstallation = preference.isExistingInstallation
         if showsIntroduction {
@@ -81,6 +83,12 @@ final class LayoutSelectionCoordinator {
         guard choice != layout, canChangeLayout() else { return }
         transferReader()
         appearance.values.layout = choice
+        appearanceTour.reconcile(layout: choice)
+    }
+
+    func startAppearanceTour() {
+        beginAppearanceEditing()
+        appearanceTour.start()
     }
 
     private func transferReader() {
@@ -96,6 +104,7 @@ final class LayoutSelectionCoordinator {
     }
 
     func applyAppearance() {
+        appearanceTour.finish()
         appearance.commit()
         preference.apply(layout)
         showsIntroduction = false
@@ -110,6 +119,7 @@ final class LayoutSelectionCoordinator {
             transferReader()
         }
         appearance.cancel()
+        appearanceTour.finish()
         showsAppearancePanel = false
         applicationIssue = nil
         if showsIntroduction { later() }
@@ -216,6 +226,9 @@ struct LayoutRootView: View {
         .containerBackground(windowBackground, for: .window)
         .toolbarBackground(windowBackground, for: .windowToolbar)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection.showsAppearancePanel)
+        .overlayPreferenceValue(AppearanceTourTargets.self) { targets in
+            AppearanceTourOverlay(targets: targets)
+        }
         .task(id: selection.layout) {
             await Task.yield()
             guard !Task.isCancelled else { return }
@@ -247,12 +260,19 @@ private struct LiveAppearancePanel: View {
                 Label("Appearance", systemImage: "slider.horizontal.3")
                     .font(.headline)
                 Spacer()
+                Button("Show appearance tour", systemImage: "questionmark.circle") {
+                    coordinator.startAppearanceTour()
+                }
+                .labelStyle(.iconOnly).buttonStyle(.plain).pointerStyle(.link)
+                .help("Show appearance tour")
+                .accessibilityIdentifier("appearance-tour-replay")
                 Button("Hide appearance controls", systemImage: "sidebar.right") {
                     coordinator.showsAppearancePanel = false
                 }
                 .labelStyle(.iconOnly).buttonStyle(.plain).pointerStyle(.link)
             }.padding(20)
             Divider().opacity(0.5)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -269,6 +289,7 @@ private struct LiveAppearancePanel: View {
                             layoutChoice(.magazine)
                         }
                     }
+                    .appearanceTourTarget(.layout)
                     VStack(alignment: .leading, spacing: 10) {
                         sectionTitle("Appearance")
                         HStack(spacing: 8) {
@@ -277,6 +298,8 @@ private struct LiveAppearancePanel: View {
                             appearanceChoice(.dark, "Dark", "moon")
                         }
                     }
+                    .appearanceTourTarget(.appearance)
+                    VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 10) {
                         sectionTitle("Navigation position")
                         LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 8) {
@@ -299,11 +322,22 @@ private struct LiveAppearancePanel: View {
                         }
                     }
                     .disabled(coordinator.layout == .classic)
+                    }
+                    .appearanceTourTarget(.arrangement)
                     if let issue = coordinator.applicationIssue {
                         Label(issue, systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(.red)
                     }
                 }.padding(20)
+            }
+            .task(id: coordinator.appearanceTour.step) {
+                guard let step = coordinator.appearanceTour.step, step != .finish else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                    proxy.scrollTo(step, anchor: .center)
+                }
+            }
             }
             Divider().opacity(0.5)
             VStack(spacing: 12) {
@@ -318,6 +352,7 @@ private struct LiveAppearancePanel: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(20)
+                .appearanceTourTarget(.finish)
         }
         .background(.regularMaterial)
         .overlay(alignment: .leading) { Divider().opacity(0.5) }

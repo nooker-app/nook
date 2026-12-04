@@ -1,6 +1,160 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Show appearance tour": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모양 안내 보기"
+          }
+        }
+      }
+    },
+    "A quick tour": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nook 둘러보기"
+          }
+        }
+      }
+    },
+    "Skip tour": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "안내 건너뛰기"
+          }
+        }
+      }
+    },
+    "Previous tip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 안내"
+          }
+        }
+      }
+    },
+    "Next tip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 안내"
+          }
+        }
+      }
+    },
+    "Finish tour": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "안내 마치기"
+          }
+        }
+      }
+    },
+    "Find your reading space": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나에게 맞는 읽기 공간"
+          }
+        }
+      }
+    },
+    "Try a different light": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "편안한 밝기로"
+          }
+        }
+      }
+    },
+    "Put things within reach": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손이 가는 곳에 메뉴를"
+          }
+        }
+      }
+    },
+    "Keep what feels right": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마음에 드는 모습으로"
+          }
+        }
+      }
+    },
+    "Choose Classic or Magazine here. The actual Nook window changes immediately, and you can keep using it during this tour.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic과 매거진을 눌러 비교해 보세요. 실제 Nook 화면이 바로 바뀌고, 안내 중에도 자유롭게 사용할 수 있어요."
+          }
+        }
+      }
+    },
+    "Try Light or Dark and look at the window beside this panel. Auto follows your Mac's appearance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이트와 다크를 눌러 옆의 화면을 확인해 보세요. 자동은 Mac의 밝기 설정을 따라가요."
+          }
+        }
+      }
+    },
+    "Move the navigation to any edge, then try closer card spacing. You can scroll and open a story to see how it feels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴를 편한 위치로 옮기고 카드 간격도 바꿔 보세요. 스크롤하거나 글을 열어 직접 비교할 수 있어요."
+          }
+        }
+      }
+    },
+    "Apply appearance saves your choices. Cancel restores only the look. Use the question mark above to revisit this tour anytime.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘이 모습으로 사용’을 누르면 저장돼요. 취소하면 모양만 돌아가요. 위의 물음표로 이 안내를 언제든 다시 볼 수 있어요."
+          }
+        }
+      }
+    },
     "Customize appearance": {
       "extractionState": "manual",
       "localizations": {
